@@ -1,4 +1,5 @@
 import { SYNC_LIMITS, type SyncKind } from '@moto-trails/domain';
+import type { Removals } from './binding';
 
 /**
  * The phone's side of sync (docs/sync-design.md). The stores stay the source of truth and know nothing about sync: this finds what
@@ -17,7 +18,7 @@ export type ApplyOp =
   | { type: 'put'; id: string; data: Record<string, unknown>; updatedAt: number; extra?: { points?: unknown; breaks?: number[] } }
   | { type: 'remove'; id: string };
 
-export type Adapter = {
+export type Adapter = Removals & {
   kind: SyncKind;
   /** Apply many pulled changes with ONE store update (each update is written to the phone's storage, so one per item is slow). Without it, `put` and `remove` run once per item. */
   applyMany?(ops: ApplyOp[]): void;
@@ -35,7 +36,11 @@ export type Adapter = {
 /** What was last agreed with the server for a record: a hash, the server's time and whether this phone has the ride's points. */
 export type Baseline = { hash: string; serverUpdatedAt: number; /** This phone has the ride's points. */ track?: true };
 /** A record changed on this phone and not yet sent: when, and whether it was deleted. */
-export type Dirty = { updatedAt: number; deleted: boolean };
+export type Dirty = {
+  updatedAt: number; deleted: boolean;
+  /** What was waiting: a later scan of the same content keeps its time. Without it a change not sent yet (the move to encrypted sync sends nothing) is dated again at every scan and beats later edits made elsewhere. */
+  hash?: string;
+};
 export type SyncState = {
   enabled: boolean;
   deviceId: string;
@@ -87,15 +92,18 @@ export function scan(state: SyncState, adapters: Adapter[], now: number): SyncSt
     for (const item of a.list()) {
       const key = keyOf(a.kind, item.id);
       seen.add(key);
+      if (a.removedAt?.(item.id) !== undefined) a.forgetRemoved?.(item.id);
       if (Object.keys(item.data).length === 0) { delete dirty[key]; continue; } // an empty record is never sent: it could overwrite a real one
       if (tooBig(item.data)) { skipped += 1; delete dirty[key]; continue; }
       const base = state.baseline[key];
-      if (!base || base.hash !== hashOf(item.data)) {
+      const hash = hashOf(item.data);
+      if (!base || base.hash !== hash) {
+        if (dirty[key] && !dirty[key]!.deleted && dirty[key]!.hash === hash) continue;
         const earlier = dirty[key]?.updatedAt ?? 0;
         // A ride the server has never had from this phone is sent as of now, not as of the day it was ridden: one brought back by an import
         // has a delete waiting on the server that is newer than its ride date, and an older record loses to it and is deleted again.
         const when = !base && a.kind === 'ride' ? now : (item.updatedAt ?? now);
-        dirty[key] = { updatedAt: Math.max(when, earlier), deleted: false };
+        dirty[key] = { updatedAt: Math.max(when, earlier), deleted: false, hash };
       } else if (dirty[key] && !dirty[key]!.deleted) delete dirty[key]; // edited and put back: nothing to send
     }
   }
@@ -109,14 +117,23 @@ export function scan(state: SyncState, adapters: Adapter[], now: number): SyncSt
     total[kind] = (total[kind] ?? 0) + 1;
     if (!seen.has(key)) (gone[kind] ??= []).push(key);
   }
-  let held = 0;
+  let held = 0; let baseline = state.baseline; let fullPull = state.fullPull;
   for (const [kind, keys] of Object.entries(gone)) {
-    if (keys.length >= MASS_DELETE_MIN && keys.length * 2 > total[kind]!) { held += keys.length; for (const k of keys) if (dirty[k]?.deleted) delete dirty[k]; continue; }
-    for (const key of keys) dirty[key] = { updatedAt: dirty[key]?.updatedAt ?? now, deleted: true };
+    const a = adapters.find((x) => x.kind === kind)!;
+    // What the rider removed by hand is believed however much it is; only the rest can be a store that did not load.
+    const doubted = keys.length >= MASS_DELETE_MIN && keys.length * 2 > total[kind]! ? keys.filter((k) => a.removedAt?.(splitKey(k).id) === undefined) : [];
+    if (doubted.length) {
+      held += doubted.length; for (const k of doubted) if (dirty[k]?.deleted) delete dirty[k];
+      // Not believed as a delete, so put them back: the pull skips what the sync record says this phone has, and the cursor is already past them,
+      // so without this a phone that lost its ride list showed none while sync said "up to date" (the server still held them all).
+      baseline = { ...baseline }; for (const k of doubted) delete baseline[k];
+      fullPull = true;
+    }
+    for (const key of keys) if (!doubted.includes(key)) dirty[key] = { updatedAt: dirty[key]?.deleted ? dirty[key]!.updatedAt : (a.removedAt?.(splitKey(key).id) ?? now), deleted: true };
   }
   // Created and deleted before it ever reached the server: nothing to tell it.
   for (const key of Object.keys(dirty)) if (!seen.has(key) && !state.baseline[key]) delete dirty[key];
-  return { ...state, dirty, skipped, held };
+  return { ...state, baseline, dirty, skipped, held, fullPull };
 }
 
 /** A change as it is sent to the server. */

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { navigateStep, parseDirections, turnKind, type Directions } from './turnByTurn';
+import { describe, expect, it, vi } from 'vitest';
+import * as routing from './routing';
+import { fetchDirections, navigateStep, parseDirections, turnKind, type Directions } from './turnByTurn';
 
 /** Google's polyline encoding of (0,0) (0,0.001) (0.001,0.001) at Valhalla's 6 places: east 111 m, then north 111 m. */
 const enc = (pts: [number, number][]) => {
@@ -52,5 +53,14 @@ describe('navigateStep', () => {
   it('is arrived near the end, and reports how far off the line a rider is', () => {
     expect(navigateStep(d, { lat: 0.001, lng: 0.001 }).arrived).toBe(true);
     expect(navigateStep(d, { lat: 0, lng: 0.0005 + 0.001 }).offM).toBeGreaterThan(50);
+  });
+});
+
+describe('fetchDirections', () => {
+  it('routes through the places on the way, in order', async () => {
+    const route = vi.spyOn(routing, 'route').mockResolvedValue([parseDirections(body)]);
+    await fetchDirections({ lat: 0, lng: 0 }, { lat: 3, lng: 3 }, { via: [{ lat: 1, lng: 1 }, { lat: 2, lng: 2 }] });
+    expect(route.mock.calls[0]![0].stops.map((p) => p.lat)).toEqual([0, 1, 2, 3]);
+    route.mockRestore();
   });
 });

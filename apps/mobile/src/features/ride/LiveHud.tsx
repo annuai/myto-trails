@@ -15,6 +15,7 @@ import { Icon } from '@/ui/Icon';
 import { useAnimatedValue } from '@/ui/useAnimatedValue';
 import { roundedDistanceM } from '@/lib/rideCamera';
 import { IconButton } from '@/ui/IconButton';
+import { Marquee } from '@/ui/Marquee';
 import { riderColor } from '@/ui/map/RiderPins';
 import { Text } from '@/ui/Text';
 import { TURN_ICON } from './turnIcons';
@@ -57,7 +58,7 @@ export function TurnCard({ instruction, compact, onStop, stopLabel = 'Stop guidi
         </View>
         {onStop ? <IconButton plain size={size.compact} icon={X} label={stopLabel} onPress={onStop} /> : null}
       </Animated.View>
-      {i.off ? <Text variant="label" tone="caution">Off the route. Finding a new way…</Text> : <Text variant="label" tone="muted" numberOfLines={1}>{togo}</Text>}
+      {i.off ? <Text variant="label" tone="caution">Off the route. Finding a new way…</Text> : <Marquee variant="label" tone="muted">{togo}</Marquee>}
       {prompt ? (
         <View style={{ gap: space[2] }}>
           <Text variant="bodyMedium">{prompt.text}</Text>

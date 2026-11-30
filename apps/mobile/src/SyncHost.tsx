@@ -2,12 +2,15 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { whenHydrated } from '@/lib/whenHydrated';
 import { isApplying } from '@/lib/sync/applying';
-import { scanNow, syncNow, syncStores } from '@/lib/sync/syncNow';
+import { boundStores, syncBindings, watchSynced } from '@/lib/sync/bindings';
+import { runMediaNow } from '@/lib/sync/media/mediaNow';
+import { registerSyncV2, scanNow, syncNow, syncStores } from '@/lib/sync/syncNow';
 import { useAuth } from '@/store/auth';
-import { useRides } from '@/store/rides';
 import { useSync } from '@/store/sync';
-import { useTodos } from '@/store/todos';
-import { useTrips } from '@/store/trips';
+import { readKey } from '@/store/syncKey';
+
+// At load, not in the effect: a sync screen may start a round before the effect has run.
+registerSyncV2({ bindings: syncBindings, stores: [...boundStores, useAuth], readKey, media: () => void runMediaNow() });
 
 const EDIT_QUIET_MS = 10_000;
 const EVERY_MS = 5 * 60_000;
@@ -20,7 +23,7 @@ export function SyncHost() {
   useEffect(() => {
     let stop = () => {};
     // Nothing runs before every store has been read from the phone: a ride list that has not loaded yet looks like deleted rides.
-    const cancelWait = whenHydrated(syncStores, () => { stop = start(); });
+    const cancelWait = whenHydrated([...syncStores, ...boundStores], () => { stop = start(); });
     return () => { cancelWait(); stop(); };
   }, []);
   return null;
@@ -38,6 +41,6 @@ function start(): () => void {
       clearTimeout(quiet);
       quiet = setTimeout(() => void syncNow(), EDIT_QUIET_MS);
     };
-    const unsubs = [useRides.subscribe(edited), useTodos.subscribe(edited), useTrips.subscribe(edited), useAuth.subscribe((s, p) => { if (s.token && !p.token) void syncNow(); })];
+    const unsubs = [watchSynced(edited), useAuth.subscribe((s, p) => { if (s.token && !p.token) void syncNow(); })];
     return () => { clearInterval(timer); clearTimeout(quiet); app.remove(); unsubs.forEach((u) => u()); };
 }

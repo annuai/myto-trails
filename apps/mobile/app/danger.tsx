@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Trash2, UserX } from 'lucide-react-native';
 import { eraseEverything } from '@/lib/eraseAll';
@@ -16,7 +17,12 @@ export default function DangerZone() {
   const router = useRouter();
   const token = useAuth((s) => s.token);
   const [confirm, setConfirm] = useState(false);
-  const erase = () => { eraseEverything(token); setConfirm(false); router.replace('/'); };
+  const erase = () => {
+    void eraseEverything(token).then((cloudGone) => {
+      if (!cloudGone) Alert.alert('Cloud copy not deleted', 'Your data is erased from this phone, but your cloud copy could not be deleted. Sign in again and delete it from the Sync screen.');
+    });
+    setConfirm(false); router.replace('/');
+  };
   return (
     <Screen overlay={
       <Sheet open={confirm} title="Erase all my data?" onClose={() => setConfirm(false)}>

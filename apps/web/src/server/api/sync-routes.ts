@@ -2,6 +2,7 @@
 // docs/sync-design.md.
 
 import { SYNC_KINDS, SYNC_LIMITS, isSyncId, isSyncKind, type SyncKind } from "@moto-trails/domain";
+import { LegacyFrozenError } from "../sync/legacy-freeze";
 import { eraseSyncData, getTrack, getUsage, pullChanges, pushChanges, putTrack, type SyncChange } from "../sync/sync";
 import { ApiError, fail, ok, readBytesCapped, type Ctx, type RouteDef } from "./http";
 
@@ -37,6 +38,16 @@ function parseChange(raw: unknown, now: Date): SyncChange {
   return { kind: r.kind as SyncKind, id: r.id, data: data as Record<string, unknown>, updatedAt, baseUpdatedAt, deleted };
 }
 
+/** Old apps show this message as their sync error, so it says what to do. */
+async function unlessFrozen<T>(work: Promise<T>): Promise<T> {
+  try {
+    return await work;
+  } catch (e) {
+    if (e instanceof LegacyFrozenError) throw new ApiError(409, "upgrade_required", e.message);
+    throw e;
+  }
+}
+
 const rideIdOf = (c: Ctx) => {
   const id = c.params.id!;
   if (!isSyncId(id)) throw new ApiError(404, "not_found", "No such ride.");
@@ -55,12 +66,12 @@ export const syncRoutes: RouteDef[] = [
       const deviceId = deviceOf(body.deviceId);
       if (!Array.isArray(body.changes) || body.changes.length > SYNC_LIMITS.maxChanges) throw bad(`changes is a list of at most ${SYNC_LIMITS.maxChanges}.`);
       const changes = body.changes.map((x) => parseChange(x, c.now));
-      return ok(await pushChanges(c.sql, c.storage, { userId: c.userId, deviceId, changes }));
+      return ok(await unlessFrozen(pushChanges(c.sql, c.storage, { userId: c.userId, deviceId, changes })));
     },
   },
   {
     method: "GET", path: "/sync/pull", access: "sync",
-    summary: "Changes from your other phones (?deviceId=, ?since=cursor from the last pull, ?kinds=ride,trip, ?limit up to 200). Returns changes, a cursor to send next time, and more when another page is waiting",
+    summary: "Changes from your other phones (?deviceId=, ?since=cursor from the last pull, ?kinds=ride,trip, ?limit up to 200). Returns changes, a cursor to send next time, and more when another page is waiting. After your account moves to encrypted sync the answer is empty, except to the phone doing the move (?frozen=read)",
     async handler(c) {
       const q = c.url.searchParams;
       const deviceId = deviceOf(q.get("deviceId"));
@@ -71,7 +82,8 @@ export const syncRoutes: RouteDef[] = [
       const kinds = kindsRaw ? kindsRaw.split(",") : [...SYNC_KINDS];
       if (!kinds.every(isSyncKind)) throw bad(`kinds are from ${SYNC_KINDS.join(", ")}.`);
       const limit = Math.min(Math.max(Number(q.get("limit") ?? 100) || 100, 1), SYNC_LIMITS.maxChanges);
-      return ok(await pullChanges(c.sql, { userId: c.userId, deviceId, since, kinds: kinds as SyncKind[], limit }));
+      const frozenRead = q.get("frozen") === "read" ? { frozenRead: true } : {};
+      return ok(await pullChanges(c.sql, { userId: c.userId, deviceId, since, kinds: kinds as SyncKind[], limit, ...frozenRead }));
     },
   },
   {
@@ -79,7 +91,7 @@ export const syncRoutes: RouteDef[] = [
     summary: "Store a ride's compressed points (raw bytes, up to 400 KB). Push the ride first: 404 until it exists. 413 when too large, 409 over_quota past 50 MB in all",
     async handler(c) {
       const bytes = await readBytesCapped(c.req, SYNC_LIMITS.maxTrackBytes);
-      const r = await putTrack(c.sql, c.storage, { userId: c.userId, rideId: rideIdOf(c), bytes });
+      const r = await unlessFrozen(putTrack(c.sql, c.storage, { userId: c.userId, rideId: rideIdOf(c), bytes }));
       if (r.ok) return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
       if (r.reason === "no_such_ride") return fail(404, "not_found", "Push the ride before its track.");
       if (r.reason === "too_large") return fail(413, "body_too_large", "A track is between 1 byte and 400 KB.");

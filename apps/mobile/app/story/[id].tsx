@@ -6,6 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BookOpen, Download, Luggage, Megaphone, Pencil, Share2, Trash2, Upload } from 'lucide-react-native';
 import { TellHome } from '@/features/group/TellHome';
 import { MomentCard } from '@/features/story/MomentCard';
+import { RideMapSheets } from '@/features/story/RideMapSheets';
 import { ReportSheet } from '@/features/ReportSheet';
 import { RideFuelCard } from '@/features/RideFuelCard';
 import { ShareRideSheet } from '@/features/ShareRideSheet';
@@ -14,6 +15,7 @@ import { useTrips } from '@/store/trips';
 import { Sheet } from '@/ui/Sheet';
 import { exportGpx } from '@/lib/exportGpx';
 import { trimNearPlaces } from '@/lib/geo';
+import { isLegMarker } from '@/lib/legs';
 import { canExportGpx, gpxForExport } from '@/lib/privacy';
 import { useSavedPlaces } from '@/lib/savedPlaces';
 import { segmentsOf, trackStats } from '@/lib/track';
@@ -62,6 +64,7 @@ function StoryBody() {
   const journalCount = useJournal((s) => s.entries.filter((e) => e.rideKey === ride?.startedAt).length);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   // Straight after a ride of a trail ends, ask once how the trail was: it is the cheapest way to keep conditions fresh.
   const [reportOpen, setReportOpen] = useState(() => !!ride && shouldAskCondition(ride, nowMs()));
   const [tripOpen, setTripOpen] = useState(false);
@@ -86,6 +89,8 @@ function StoryBody() {
   // ride, not per render: the story re-renders every frame while its figures count up. The GPX text itself is built on press.
   const canExport = useMemo(() => !!ride && canExportGpx(ride.points, places, ride.breaks), [ride, places]);
   const away = useMemo(() => (ride ? trimNearPlaces(ride.points, places) : []), [ride, places]);
+  // Skips and reopened places are kept in the ride for the day's progress, and shown nowhere in its story.
+  const waypoints = useMemo(() => ride?.waypoints.filter((w) => !isLegMarker(w)) ?? [], [ride]);
   const ground = useMemo(() => (ride ? newGround(ride, allRides) : undefined), [ride, allRides]);
   // The first time a ride's story opens its route is inked onto the map and the figures count up with it. Later visits just show the finished ride; Replay plays it again.
   const first = useOnce(ride && !ride.sample ? `ink:${ride.id}` : undefined);
@@ -102,6 +107,7 @@ function StoryBody() {
   const gapM = trackStats(segmentsOf(ride.points, ride.breaks)).gapM;
   return (
     <Screen overlay={<>
+      <RideMapSheets open={mapOpen} onClose={() => setMapOpen(false)} points={ride.points} breaks={ride.breaks} waypoints={waypoints} />
       <ShareRideSheet ride={ride} open={shareOpen} onClose={() => setShareOpen(false)} />
       <ReportSheet open={reportOpen} onClose={() => setReportOpen(false)} at={away[away.length - 1]} trailSlug={ride.trailSlug} />
       <Sheet open={renaming} title="Rename this ride" onClose={() => setRenaming(false)}>
@@ -135,14 +141,14 @@ function StoryBody() {
       <SectionTitle>Highlights</SectionTitle>
       <Card style={{ flexDirection: 'row', marginBottom: space[3] }}>
         <Stat parts={speedKmh(ride.maxKmh)} label="Top speed" />
-        <Stat value={`${ride.waypoints.length}`} label="Waypoints" />
+        <Stat value={`${waypoints.length}`} label="Waypoints" />
         {gapM > 0 ? <Stat parts={distanceKm(+(gapM / 1000).toFixed(1))} label="GPS gap" /> : <Stat value={`${ride.points.length}`} label="Points" />}
       </Card>
       {ride.groupId && !ride.sample ? <View style={{ marginBottom: space[3] }}><TellHome groupId={ride.groupId} /></View> : null}
       <View style={{ marginBottom: space[3] }}><RideFuelCard ride={ride} /></View>
         </>}
         right={<>
-      <View style={{ marginTop: 0 }}><RideMap radius={radius.card} points={ride.points} breaks={ride.breaks} waypoints={ride.waypoints} ink={{ play, run }} /></View>
+      <View style={{ marginTop: 0 }}><RideMap radius={radius.card} points={ride.points} breaks={ride.breaks} waypoints={waypoints} ink={{ play, run }} onPress={() => setMapOpen(true)} /></View>
       {!ride.sample && ride.points.length >= 2 ? <View style={{ alignItems: 'flex-start', marginTop: space[2] }}><TextButton label="Replay" onPress={() => setRun((r) => r + 1)} /></View> : null}
       {osmNeedsSignIn && !ride.sample ? (
         <Card style={{ gap: space[3], marginTop: space[4] }}>

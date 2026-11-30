@@ -26,7 +26,7 @@ async function bytes(path: string, token: string, init: { method: 'GET' | 'PUT';
 /** The sync calls for a token, in the form the sync engine needs. */
 export const syncApi = (token: string): SyncApi => ({
   push: (deviceId, changes) => api<PushResult>('/sync/push', { method: 'POST', body: { deviceId, changes }, token }),
-  pull: ({ deviceId, since, limit }) => api(`/sync/pull?deviceId=${encodeURIComponent(deviceId)}&limit=${limit}${since ? `&since=${encodeURIComponent(since)}` : ''}`, { token }),
+  pull: ({ deviceId, since, limit, frozen }) => api(`/sync/pull?deviceId=${encodeURIComponent(deviceId)}&limit=${limit}${since ? `&since=${encodeURIComponent(since)}` : ''}${frozen ? '&frozen=read' : ''}`, { token }),
   async putTrack(rideId, body) {
     const res = await bytes(`/sync/rides/${encodeURIComponent(rideId)}/track`, token, { method: 'PUT', body });
     if (res.status === 204) return 'ok';
@@ -45,5 +45,10 @@ export const syncApi = (token: string): SyncApi => ({
 
 /** Reads how much sync allowance the rider has used. */
 export const getSyncUsage = (token: string) => api<SyncUsage>('/sync/usage', { token });
-/** Deletes the rider's cloud copy. Their phones keep their own data. */
-export const eraseCloudCopy = (token: string) => api<void>('/sync', { method: 'DELETE', token });
+/** Deletes the rider's cloud copy, plaintext and encrypted. Their phones keep their own data. */
+export async function eraseCloudCopy(token: string): Promise<void> {
+  await api<void>('/sync', { method: 'DELETE', token });
+  try { await api<void>('/sync/v2', { method: 'DELETE', token }); } catch (e) {
+    if (!(e instanceof ApiFailure && e.status === 404)) throw e; // a server without encrypted sync yet
+  }
+}

@@ -10,7 +10,7 @@ import { totalKm, useRides } from '@/store/rides';
 import { useTodos } from '@/store/todos';
 import { useTrailStore } from '@/store/trails';
 import { useTrips } from '@/store/trips';
-import { dayDate, soonestTrip } from '@/lib/tripPlan';
+import { dayDate, dayTitle, soonestTrip } from '@/lib/tripPlan';
 import { planForSync } from '@/nudgeWorld';
 import { useNudges } from '@/store/nudges';
 import { usePillion } from '@/store/pillion';
@@ -28,7 +28,7 @@ const syncer = createSyncer({
     const planned = soonestTrip(useTrips.getState().trips);
     const plannedTrail = useTrailStore.getState().nextTrip;
     const trip = planned?.startDate
-      ? { slug: planned.id, name: planned.name, iso: planned.startDate, route: `/trips/${planned.id}`, tripId: planned.id, startTime: planned.startTime, started: !!planned.startedAt, days: (planned.days ?? []).map((d, i) => ({ iso: dayDate(planned.startDate!, i), title: d.route?.name ?? d.note ?? 'Have a safe one' })) }
+      ? { slug: planned.id, name: planned.name, iso: planned.startDate, route: `/trips/${planned.id}`, tripId: planned.id, startTime: planned.startTime, started: !!planned.startedAt, days: (planned.days ?? []).map((d, i) => ({ iso: dayDate(planned.startDate!, i), title: dayTitle(d) ?? d.note ?? 'Have a safe one' })) }
       : plannedTrail ? { slug: plannedTrail.slug, name: plannedTrail.name, iso: plannedTrail.iso } : undefined;
     const rec = useRecorder.getState();
     return {

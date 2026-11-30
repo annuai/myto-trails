@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.myto.rideactivity'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.rideactivity"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // The same version expo-location builds with, so the app carries one copy.
+  implementation 'com.google.android.gms:play-services-location:21.0.1'
+}

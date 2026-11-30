@@ -12,12 +12,12 @@ export function parseDirections(body: ValhallaAnswer): Directions {
 }
 
 /** What can shape a request for directions: the heading, route preferences and a way to cancel. */
-export type DirectionsOptions = { /** The way the rider faces, when moving. */ heading?: number; prefs?: RoutePrefs; signal?: AbortSignal };
+export type DirectionsOptions = { /** The way the rider faces, when moving. */ heading?: number; prefs?: RoutePrefs; signal?: AbortSignal; /** Places the road goes through on the way, in order. */ via?: LatLng[] };
 
 /** The road to `to` for a motorcycle, with its turns. Falls back to a second router; see lib/routing. */
 export async function fetchDirections(from: LatLng, to: LatLng, opts: DirectionsOptions | AbortSignal = {}): Promise<Directions> {
   const o: DirectionsOptions = 'aborted' in opts ? { signal: opts } : opts;
-  const [best] = await route({ stops: [from, to], heading: o.heading, prefs: o.prefs }, o.signal);
+  const [best] = await route({ stops: [from, ...(o.via ?? []), to], heading: o.heading, prefs: o.prefs }, o.signal);
   return best!;
 }
 

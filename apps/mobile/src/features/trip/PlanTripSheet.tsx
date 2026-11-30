@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Minus, Plus } from 'lucide-react-native';
 import { addDays, formatDate, todayISO } from '@/lib/dates';
-import { DEFAULT_START_TIME, leadLabel, MAX_TRIP_DAYS, REMIND_BEFORE_MIN, type TripRoute } from '@/lib/tripPlan';
+import { DEFAULT_START_TIME, leadLabel, MAX_TRIP_DAYS, REMIND_BEFORE_MIN } from '@/lib/tripPlan';
+import type { TripStop } from '@/lib/tripStops';
 import { useNotifications } from '@/store/notifications';
 import { useTrips, type Trip } from '@/store/trips';
 import { space } from '@/theme/tokens';
@@ -29,8 +30,8 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** Plan a trip: a name, the day it starts, how many days, and (optionally) the usual packing list. The first day can come with a route. */
-export function PlanTripSheet({ open, onClose, onCreated, name: initialName = '', route, trip }: { open: boolean; onClose: () => void; onCreated?: (id: string) => void; name?: string; route?: TripRoute; /** Change this trip instead of making a new one. */ trip?: Trip }) {
+/** Plan a trip: a name, the day it starts, how many days, and (optionally) the usual packing list. The first day can come with a place. */
+export function PlanTripSheet({ open, onClose, onCreated, name: initialName = '', stop, trip }: { open: boolean; onClose: () => void; onCreated?: (id: string) => void; name?: string; stop?: TripStop; /** Change this trip instead of making a new one. */ trip?: Trip }) {
   const [name, setName] = useState(trip?.name ?? initialName);
   const [startDate, setStartDate] = useState(trip?.startDate ?? addDays(todayISO(), 1));
   const [startTime, setStartTime] = useState(trip?.startTime ?? DEFAULT_START_TIME);
@@ -42,7 +43,7 @@ export function PlanTripSheet({ open, onClose, onCreated, name: initialName = ''
   const save = () => {
     if (trip) { useTrips.getState().update(trip.id, { name, startDate, startTime, dayCount: days }); onClose(); return; }
     const { create: make, addStarterTodos } = useTrips.getState();
-    const id = make({ name, startDate, startTime, dayCount: days, route });
+    const id = make({ name, startDate, startTime, dayCount: days, stop });
     if (pack) addStarterTodos(id);
     setName(initialName); setDays(1); setPack(true);
     onClose();

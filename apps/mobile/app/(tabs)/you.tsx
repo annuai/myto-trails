@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import { Linking, Platform, Share, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Award, Bell, Cloud, House, BookOpen, Globe, CalendarDays, ClipboardList, Flame, Fuel, IdCard, LifeBuoy, LogIn, LogOut, Luggage, ShieldAlert, Stamp, Route as RouteIcon, Share2, TriangleAlert, Wrench, Users, Ellipsis } from 'lucide-react-native';
+import { Award, Bell, Cloud, House, BookOpen, Globe, CalendarDays, ClipboardList, Flame, Fuel, IdCard, LifeBuoy, Link2, LogIn, LogOut, Luggage, ShieldAlert, Stamp, Route as RouteIcon, Share2, TriangleAlert, Wrench, Users, Ellipsis } from 'lucide-react-native';
 import Constants from 'expo-constants';
 import { CONTACT_EMAIL, MYTO_URL, versionLabel } from '@moto-trails/domain';
 import { useMyBike } from '@/features/bike/useMyBike';
+import { SharedLinksSheet } from '@/features/privacy/SharedLinksSheet';
 import { countryName } from '@/lib/countryNames';
 import { signOut, startSignIn } from '@/lib/signIn';
 import { chooseStanding } from '@/lib/standingSync';
@@ -22,6 +23,7 @@ import { useTodos } from '@/store/todos';
 import { MARKS } from '@/lib/marks';
 import { useMarks } from '@/store/marks';
 import { useJournal } from '@/store/journal';
+import { useLegacyLinks } from '@/store/legacySharedLinks';
 import { useTrips } from '@/store/trips';
 import { Avatar } from '@/ui/Avatar';
 import { LegalFooter } from '@/ui/LegalFooter';
@@ -58,6 +60,8 @@ export default function You() {
   const signedIn = !!token;
   const { bike, me } = useMyBike();
   const [authError, setAuthError] = useState<string>();
+  const sharedLinks = useLegacyLinks((s) => s.links.length);
+  const [linksOpen, setLinksOpen] = useState(false);
   const marksHeld = useMarks((s) => MARKS.filter((m) => s.held[m.id]).length);
   const real = rides.filter((r) => !r.sample).length;
   const docs = [licence && 'Licence', vehicle && 'Vehicle', contacts.length && `${contacts.length} contact${contacts.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
@@ -68,26 +72,36 @@ export default function You() {
   };
 
   return (
-    <Screen tabs brand fadeTabs endCap={<RiderBanner />}>
+    <Screen tabs brand fadeTabs endCap={<RiderBanner />} overlay={<SharedLinksSheet open={linksOpen} onClose={() => setLinksOpen(false)} />}>
       <PageTitle>You</PageTitle>
-      {/* Landscape: what you ride and keep on the left, account and settings on the right, so the two columns come out about equal. Portrait keeps this list's order. */}
-      <Columns rightStartsWithSection items={[
-        { key: 'ridden', side: 'left', node: <>
+      {/* Landscape: what you ride and keep on the left, account and settings on the right, so the two columns come out about equal. */}
+      <Columns rightStartsWithSection left={<>
       <Card style={{ padding: space[6], gap: space[2] }}>
         <Text variant="label" tone="muted">Ridden with Myto Moto</Text>
         <Measure parts={distanceKm(totalKm(rides))} size="liveSecondary" />
         <Text variant="label" tone="muted">{real} ride{real === 1 ? '' : 's'} recorded</Text>
       </Card>
-      </> },
-        { key: 'bike', side: 'left', node: <>
       {signedIn ? (
         <>
           <SectionTitle>Your bike</SectionTitle>
           <BikeCard bike={bike} onPress={() => router.push('/bike')} />
         </>
       ) : null}
-      </> },
-        { key: 'account', side: 'right', at: 0, node: <>
+      <SectionTitle>Keep track</SectionTitle>
+      <ListCard>
+        <Row icon={RouteIcon} label="Ride log" value={`${rides.length}`} mono onPress={() => router.push('/rides')} />
+        <Row icon={Flame} label="Where I ride" sub="A heat map of your own rides" onPress={() => router.push('/rides/heat')} />
+        <Row icon={CalendarDays} label="Your year" value={asText(distanceKm(yearRecap(rides, new Date().getFullYear()).distanceKm))} mono onPress={() => router.push('/recap')} />
+        <Row icon={Fuel} label="Fuel logs" sub="What your rides cost in petrol" onPress={() => router.push('/fuel')} />
+        <Row icon={Stamp} label="Trails ridden" onPress={() => router.push('/passport')} />
+        <Row icon={Award} label="Marks" sub="First times and running totals" value={`${marksHeld} of ${MARKS.length}`} mono onPress={() => router.push('/marks')} />
+        <Row icon={Luggage} label="Trips" value={`${tripCount}`} mono onPress={() => router.push('/trips')} />
+        <Row icon={BookOpen} label="Journal" value={`${journalCount}`} mono onPress={() => router.push('/journal')} />
+        <Row icon={ClipboardList} label="To-do list" value={`${openTodos} open`} onPress={() => router.push('/todos')} />
+        <Row icon={Wrench} label="Fix it" sub="Repair guides, pre-ride check and toolkit" onPress={() => router.push('/fixit')} />
+        <Row icon={IdCard} label="Documents and emergency" sub={docs || 'Licence, vehicle, emergency contacts'} onPress={() => router.push('/documents')} />
+      </ListCard>
+      </>} right={<>
       <SectionTitle>Account</SectionTitle>
       {signedIn ? (
         // Just who you are: the picture and the name. Opens Profile settings.
@@ -104,24 +118,6 @@ export default function You() {
         </Card>
       )}
       {authError ? <Text variant="label" tone="stop" style={{ marginTop: space[2] }}>{authError}</Text> : null}
-      </> },
-        { key: 'keep', side: 'left', node: <>
-      <SectionTitle>Keep track</SectionTitle>
-      <ListCard>
-        <Row icon={RouteIcon} label="Ride log" value={`${rides.length}`} mono onPress={() => router.push('/rides')} />
-        <Row icon={Flame} label="Where I ride" sub="A heat map of your own rides" onPress={() => router.push('/rides/heat')} />
-        <Row icon={CalendarDays} label="Your year" value={asText(distanceKm(yearRecap(rides, new Date().getFullYear()).distanceKm))} mono onPress={() => router.push('/recap')} />
-        <Row icon={Fuel} label="Fuel logs" sub="What your rides cost in petrol" onPress={() => router.push('/fuel')} />
-        <Row icon={Stamp} label="Trails ridden" onPress={() => router.push('/passport')} />
-        <Row icon={Award} label="Marks" sub="First times and running totals" value={`${marksHeld} of ${MARKS.length}`} mono onPress={() => router.push('/marks')} />
-        <Row icon={Luggage} label="Trips" value={`${tripCount}`} mono onPress={() => router.push('/trips')} />
-        <Row icon={BookOpen} label="Journal" value={`${journalCount}`} mono onPress={() => router.push('/journal')} />
-        <Row icon={ClipboardList} label="To-do list" value={`${openTodos} open`} onPress={() => router.push('/todos')} />
-        <Row icon={Wrench} label="Fix it" sub="Repair guides, pre-ride check and toolkit" onPress={() => router.push('/fixit')} />
-        <Row icon={IdCard} label="Documents and emergency" sub={docs || 'Licence, vehicle, emergency contacts'} onPress={() => router.push('/documents')} />
-      </ListCard>
-      </> },
-        { key: 'settings', side: 'right', at: 1, node: <>
       <SectionTitle>Settings</SectionTitle>
       <ListCard>
         <Row icon={ShieldAlert} label="Crash detection" sub="Beta. Asks if you are OK after a crash" onPress={() => router.push('/safety')} />
@@ -134,18 +130,18 @@ export default function You() {
       <SectionTitle>Privacy</SectionTitle>
       <ListCard>
         <Row icon={Users} label={STANDING_TITLE} sub={STANDING_CONSENT} value={standingOn ? 'On' : 'Off'} onPress={() => void chooseStanding(!standingOn)} />
+        {sharedLinks ? <Row icon={Link2} label={`Links you shared (${sharedLinks})`} sub="Stop sharing" onPress={() => setLinksOpen(true)} /> : null}
       </ListCard>
       {standingError ? <Text variant="label" tone="stop" style={{ marginTop: space[2] }}>{standingError}</Text> : null}
       <SectionTitle>Backup</SectionTitle>
       <ListCard>
-        <Row icon={Cloud} label="Backup & Sync" sub={sync.enabled ? `Sync is on · ${sync.lastError ?? (waitingCount(sync) > 0 ? `Waiting to sync: ${waitingCount(sync)}` : 'Up to date')}` : 'Export, import, and sync across phones'} onPress={() => router.push('/backup')} />
+        <Row icon={Cloud} label="Backup & Sync" sub={sync.enabled ? `Sync is on · ${sync.lastError ?? (!sync.v2 && !sync.migration ? 'Update your sync to encrypt it' : waitingCount(sync) > 0 ? `Waiting to sync: ${waitingCount(sync)}` : 'Up to date')}` : 'Export, import, and sync across phones'} onPress={() => router.push('/backup')} />
       </ListCard>
       <View style={{ marginTop: space[8] }} />
       <ListCard>
         <Row icon={TriangleAlert} tone="stop" label="Danger zone" sub="Erase my data, delete my account" onPress={() => router.push('/danger')} />
       </ListCard>
-      </> },
-      ]} />
+      </>} />
       {signedIn ? <View style={{ marginTop: space[8] }}><Button variant="soft" icon={LogOut} label="Sign out" onPress={() => void signOut()} /></View> : null}
       <View style={{ marginTop: space[6], gap: space[4] }}>
         <Button variant="soft" icon={Share2} label="Share Myto Moto" onPress={() => void Share.share({ message: `Myto Moto, the motorcycle trails app: ${MYTO_URL}`, url: MYTO_URL })} />

@@ -16,7 +16,6 @@ export default async function SharedRoutePage({ params }: PageProps<"/route/[id]
   const route = isPublicId(id) ? await getSharedRoute(getSql(), id) : null;
   if (!route) notFound();
   const line = route.points.map(([lat, lng]) => [lng, lat] as [number, number]);
-  const button = "inline-flex min-h-12 items-center rounded-lg px-5 text-sm font-medium";
   return (
     <section className="flex max-w-3xl flex-col gap-6 py-(--space-section)">
       <h1 className="display-md break-words">{route.name}</h1>
@@ -25,10 +24,7 @@ export default async function SharedRoutePage({ params }: PageProps<"/route/[id]
         {route.waypoints.length ? `, ${route.waypoints.length} waypoint${route.waypoints.length === 1 ? "" : "s"}` : ""}
       </p>
       <RouteMap line={line} />
-      <div className="flex flex-wrap gap-3">
-        <a href={`myto://route/${id}`} className={`${button} bg-accent text-white hover:bg-accent-hover`}>Open in Myto</a>
-        <a href={`/route/${id}/gpx`} className={`${button} border border-foreground/40`}>Download GPX</a>
-      </div>
+      <a href={`/route/${id}/gpx`} className="inline-flex min-h-12 items-center self-start rounded-lg border border-foreground/40 px-5 text-sm font-medium">Download GPX</a>
       <p className="max-w-prose text-sm text-muted">A rider shared this route. The start and end may have been trimmed for their privacy. Check access and conditions on the ground before you ride.</p>
     </section>
   );

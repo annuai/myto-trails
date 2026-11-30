@@ -101,5 +101,8 @@ export const fixed = {
   heat: ["#f2a28c", "#e0553a", "#be3a23", "#7e1f12"],
   /** The same, for the dark map (inverted colours), where deep reds would vanish: the brand red brightens to orange-red, light orange and a pale glow. */
   heatNight: ["#b0442e", "#e2553a", "#ff8a5c", "#ffd9c4"],
+  /** The road to a place the rider is being guided to. */
   position: "#1f6feb",
+  /** The rider's own pointer on a map: the Myto brand red. */
+  puck: "#be3a23",
 } as const;

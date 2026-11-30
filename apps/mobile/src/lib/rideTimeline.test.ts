@@ -65,3 +65,13 @@ describe('rideWaits', () => {
   });
 });
 
+
+describe('rideTimeline and trip day records', () => {
+  it('shows an arrival, and leaves out the skip and reopen records', () => {
+    const at = { lat: 13 + 520 * M, lng: 77.6 };
+    const tl = rideTimeline({ ...ride, waypoints: [
+      { name: 'Coorg', ...at, stopId: 'a', leg: 'skipped' }, { name: 'Coorg', ...at, stopId: 'a', leg: 'reopened' }, { name: 'Madikeri', ...at, stopId: 'b', leg: 'arrived' },
+    ] }, []);
+    expect(tl.filter((e) => e.kind === 'waypoint').map((e) => e.text)).toEqual(['Madikeri']);
+  });
+});

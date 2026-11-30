@@ -8,7 +8,8 @@ export type InboxItem = { id: string; title: string; body: string; route: string
 export type Prefs = ReminderPrefs & { showDetails: boolean; /** Tell me when someone in my group ride changes their signal (help, wait up, fuel, break). */ groupSignals: boolean; /** Minutes of riding without a stop of ten minutes before a break reminder; 0 is off. Two hours when not set. */ breakEveryMin?: number; /** An alert about 45 minutes before sunset while riding. */ daylightAlert: boolean; /** "Ready for your next ride?" 10 minutes before the time of day I usually ride. */ habit: boolean };
 
 const MAX_INBOX = 100;
-const defaults = (): Prefs => ({ todos: true, trips: true, paused: true, tripLeadMin: REMIND_BEFORE_MIN, showDetails: false, groupSignals: true, breakEveryMin: DEFAULT_BREAK_MIN, daylightAlert: true, habit: true, check: true, pillion: true });
+/** The preferences of a rider who has chosen nothing. */
+export const defaultPrefs = (): Prefs => ({ todos: true, trips: true, paused: true, tripLeadMin: REMIND_BEFORE_MIN, showDetails: false, groupSignals: true, breakEveryMin: DEFAULT_BREAK_MIN, daylightAlert: true, habit: true, check: true, pillion: true });
 const toItem = (r: Reminder, at: number): InboxItem => ({ id: r.id, title: r.title, body: r.body, route: r.route, kind: r.kind, at, read: false });
 
 /** The notification choices, the reminders scheduled and the inbox. */
@@ -48,7 +49,7 @@ const merge = (inbox: InboxItem[], add: InboxItem[]) => {
 
 /** The store's actions and starting state, separate from persistence so they can be tested. */
 export const notificationsSlice = (): StateCreator<NotificationsState> => (set) => ({
-  prefs: defaults(), scheduled: [], inbox: [], kmNotified: {}, asked: false,
+  prefs: defaultPrefs(), scheduled: [], inbox: [], kmNotified: {}, asked: false,
   setPref: (key, value) => set((s) => ({ prefs: { ...s.prefs, [key]: value } })),
   setBreakEvery: (breakEveryMin) => set((s) => ({ prefs: { ...s.prefs, breakEveryMin } })),
   setHabitLead: (habitLeadMin) => set((s) => ({ prefs: { ...s.prefs, habitLeadMin } })),
@@ -63,7 +64,7 @@ export const notificationsSlice = (): StateCreator<NotificationsState> => (set) 
   markAllRead: () => set((s) => (s.inbox.some((i) => !i.read) ? { inbox: s.inbox.map((i) => ({ ...i, read: true })) } : {})),
   markKmNotified: (todoId, lastKm) => set((s) => ({ kmNotified: { ...s.kmNotified, [todoId]: lastKm } })),
   setAsked: () => set({ asked: true }),
-  wipe: () => set({ prefs: defaults(), scheduled: [], inbox: [], kmNotified: {}, asked: false }),
+  wipe: () => set({ prefs: defaultPrefs(), scheduled: [], inbox: [], kmNotified: {}, asked: false }),
 });
 
 /**

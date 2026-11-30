@@ -1,102 +1,76 @@
-import { useState } from 'react';
 import { View } from 'react-native';
-import { useRouter } from 'expo-router';
-import { ArrowDown, ArrowUp, Map as MapIcon, Plus, Route as RouteIcon, Trash2, X } from 'lucide-react-native';
-import { headline } from '@/api/status';
-import type { TrailSummary } from '@/api/types';
-import { SHOW_SAVED_ROUTES } from '@/lib/savedRoutes';
-import { type TripRoute } from '@/lib/tripPlan';
-import { STOP_KINDS, addStop, moveStop, removeStop, type StopKind } from '@/lib/tripStops';
-import { uid } from '@/lib/id';
-import { asText, distanceKm } from '@/lib/units';
-import { useMyRoutes } from '@/store/myRoutes';
+import { FileUp, Map as MapIcon, Plus } from 'lucide-react-native';
+import { needsSpot, needsTrailStart, placeDetail } from '@/lib/tripDayView';
+import { moveStopTo, type TripStop } from '@/lib/tripStops';
 import { useTrips, type Trip } from '@/store/trips';
-import { useTheme } from '@/theme/ThemeProvider';
-import { radius, shadow, space } from '@/theme/tokens';
+import { space } from '@/theme/tokens';
+import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
-import { StatusChip, ChoiceChip } from '@/ui/Chip';
+import { StatusChip } from '@/ui/Chip';
 import { Field } from '@/ui/Field';
-import { IconButton } from '@/ui/IconButton';
 import { ListCard, Row } from '@/ui/ListCard';
+import { SortableList } from '@/ui/SortableList';
 import { Text } from '@/ui/Text';
+import { TextButton } from '@/ui/TextButton';
+import { editStops, type DayEditor } from './useDayEditor';
 
-/** The trip route a picked published trail becomes. */
-export function trailRoute(t: TrailSummary): TripRoute {
-  const h = headline(t);
-  return { kind: 'trail', slug: t.slug, name: t.name, status: h.status, statusLabel: h.label };
+/** The chips under a place's name: its trail's access, that it carries a line, and that it is only passed through. */
+function Chips({ stop }: { stop: TripStop }) {
+  if (!stop.line && !stop.via) return null;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+      {stop.line?.kind === 'trail' ? <StatusChip status={stop.line.status} label={stop.line.statusLabel} /> : null}
+      {stop.line ? <Badge label="Route line" /> : null}
+      {stop.via ? <Badge label="Pass through" /> : null}
+    </View>
+  );
 }
 
 /**
- * What a day of a trip holds: a note, the places to go in order, and the route. A one-day trip shows this straight on its page and
- * calls the places "destinations"; a longer trip shows it for one day at a time in a sheet, where they are "stops".
+ * What a day of a trip holds: its places in the order they are ridden (published trails and GPX tracks among them) and a note.
+ * A one-day trip shows this straight on its page; a longer trip shows it for one day at a time in a sheet. Either way the host
+ * renders `TripDaySheets` beside it, outside the scrolling content, and stops scrolling while `editor.dragging`.
  */
-export function TripDayFields({ trip, index, single, onChooseTrail, onNavigate }: { trip: Trip; index: number; single: boolean; onChooseTrail: () => void; onNavigate?: () => void }) {
+export function TripDayFields({ trip, index, single, editor }: { trip: Trip; index: number; single: boolean; editor: DayEditor }) {
   const day = trip.days?.[index];
-  const router = useRouter();
-  const routes = useMyRoutes((s) => s.routes);
-  const [name, setName] = useState('');
-  const [kind, setKind] = useState<StopKind>('fuel');
-  const { c } = useTheme();
   if (!day) return null;
-  const noun = single ? 'destination' : 'stop';
   const stops = day.stops ?? [];
-  const save = (next: typeof stops) => useTrips.getState().setDay(trip.id, day.id, { stops: next });
-  const add = () => {
-    const n = name.trim();
-    if (!n) return;
-    save(addStop(stops, { id: uid(), name: n.slice(0, 60), kind }));
-    setName('');
-  };
-  const setRoute = (route: TripRoute | undefined) => useTrips.getState().setDay(trip.id, day.id, { route });
   return (
     <>
-      <Field label="Note" value={day.note ?? ''} onChangeText={(note) => useTrips.getState().setDay(trip.id, day.id, { note })} placeholder={single ? 'Breakfast first, back by 4' : 'Sleep in Manali'} maxLength={120} />
-
-      <Text variant="labelMedium">{single ? 'Destinations' : 'Stops'}</Text>
+      <Text variant="labelMedium">Places</Text>
       {stops.length ? (
-        <ListCard>
-          {stops.map((s, i) => (
-            <Row key={s.id} label={s.name} sub={STOP_KINDS.find((k) => k.kind === s.kind)?.label}
-              right={<View style={{ flexDirection: 'row' }}>
-                <IconButton icon={ArrowUp} label={`Move ${s.name} up`} onPress={() => save(moveStop(stops, s.id, -1))} plain tone={i === 0 ? 'muted' : 'ink'} />
-                <IconButton icon={ArrowDown} label={`Move ${s.name} down`} onPress={() => save(moveStop(stops, s.id, 1))} plain tone={i === stops.length - 1 ? 'muted' : 'ink'} />
-                <IconButton icon={Trash2} label={`Remove ${s.name}`} onPress={() => save(removeStop(stops, s.id))} plain tone="muted" />
-              </View>} chevron={false} />
-          ))}
-        </ListCard>
-      ) : <Text variant="label" tone="muted">{single ? 'Add the places you want to go, in order.' : 'No stops yet.'}</Text>}
-
-      {/* A card that floats above the list: it is the next row of the list, and the button says so. */}
-      {/* The shadow sits on a wrapper: a view that clips its corners (the Card) draws no shadow on iOS. */}
-      <View style={{ borderRadius: radius.card, backgroundColor: c.card, ...shadow.lift }}>
-      <Card style={{ gap: space[3] }}>
-        <Text variant="bodyMedium">{`Add a ${noun}`}</Text>
-        <Field label="Name" value={name} onChangeText={setName} placeholder={single ? 'Coffee at Nandi Hills' : 'Fuel at Madikeri'} maxLength={60} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-          {STOP_KINDS.map((k) => <ChoiceChip key={k.kind} label={k.label} selected={kind === k.kind} onPress={() => setKind(k.kind)} />)}
-        </View>
-        <Button icon={Plus} label={`Add ${noun} to the list`} disabled={!name.trim()} onPress={add} />
-      </Card>
-      </View>
-
-      <Text variant="labelMedium">Route</Text>
-      <ListCard>
-        {day.route ? <Row icon={RouteIcon} label={day.route.name} sub="The route for this day"
-          right={day.route.kind === 'trail' ? <StatusChip status={day.route.status} label={day.route.statusLabel} /> : undefined} chevron={false} /> : null}
-        <Row icon={MapIcon} label="Choose a trail" sub="Pick one of the published trails" onPress={onChooseTrail} />
-        <Row icon={RouteIcon} label="Make a new route" sub="Draw it on the map or import a GPX file" onPress={() => { onNavigate?.(); router.push('/plan'); }} />
-      </ListCard>
-      {day.route ? <Button variant="soft" icon={X} label={`Remove route: ${day.route.name}`} onPress={() => setRoute(undefined)} /> : null}
-      {SHOW_SAVED_ROUTES && routes.length ? (
         <>
-          <Text variant="labelMedium">Your saved routes</Text>
-          <Text variant="caption" tone="muted">Routes you drew or imported on this phone.</Text>
-          <ListCard>
-            {routes.map((r) => <Row key={r.id} icon={RouteIcon} label={r.name} sub={day.route?.kind === 'mine' && day.route.id === r.id ? 'Chosen' : undefined} value={asText(distanceKm(r.distanceKm))} onPress={() => setRoute({ kind: 'mine', id: r.id, name: r.name })} />)}
-          </ListCard>
+          <SortableList
+            items={stops}
+            keyOf={(s) => s.id}
+            nameOf={(s) => s.name}
+            onDragChange={editor.setDragging}
+            // Moved by id on the day as it is now, so a change that arrived during the drag is not written over.
+            onReorder={(from, to) => editStops(trip.id, day.id, (now) => moveStopTo(now, now.findIndex((s) => s.id === stops[from]?.id), to))}
+            renderRow={(s) => {
+              const finding = editor.finding.includes(s.id);
+              return (
+                <Card padded={false}>
+                  <Row label={s.name} sub={placeDetail(s, finding)} right={s.line || s.via ? <Chips stop={s} /> : undefined} wrapRight chevron={false} onPress={() => editor.open({ type: 'place', id: s.id })} />
+                  {needsSpot(s) ? <TextButton label="Find on map" tone="ink" onPress={() => editor.open({ type: 'find', id: s.id })} /> : null}
+                  {needsTrailStart(s) && !finding ? <TextButton label="Get the trail start" tone="ink" onPress={() => { if (s.line?.kind === 'trail') void editor.getTrailStart(s.id, s.line.slug); }} /> : null}
+                </Card>
+              );
+            }}
+          />
+          <Text variant="caption" tone="muted">{stops.length > 1 ? 'Tap a place to change it. Drag a handle to change the order.' : 'Tap the place to change it.'}</Text>
         </>
-      ) : null}
+      ) : <Text variant="label" tone="muted">{single ? 'Where are you going? Add places in the order you will ride them.' : 'Where are you going this day? Add places in order.'}</Text>}
+      {editor.note ? <Text variant="label" tone="stop" accessibilityLiveRegion="polite">{editor.note}</Text> : null}
+
+      <Button icon={Plus} label="Add a place" onPress={() => editor.open({ type: 'add' })} />
+      <ListCard>
+        <Row icon={MapIcon} label="Add a trail" sub="A published trail, from its start" onPress={() => editor.open({ type: 'trail' })} />
+        <Row icon={FileUp} label="Import a GPX file" sub="A track to follow from its start" onPress={() => void editor.importGpx()} />
+      </ListCard>
+
+      <Field label="Note" value={day.note ?? ''} onChangeText={(note) => useTrips.getState().setDay(trip.id, day.id, { note })} placeholder={single ? 'Breakfast first, back by 4' : 'Sleep in Manali'} maxLength={120} />
     </>
   );
 }

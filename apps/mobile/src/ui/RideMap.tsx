@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { closingAt, prepareClosing } from '@/lib/closing';
 import type { LatLng } from '@/lib/geo';
 import { buzz } from '@/lib/haptics';
@@ -18,6 +18,8 @@ type Props = {
   dark?: boolean;
   /** Tint of the drawn route shown while the map loads, and when a ride has too few points for one. */
   tint?: Tint | 'night';
+  /** Called when the map is tapped, to open it larger. Not offered for a ride with too few points for a map. */
+  onPress?: () => void;
   /**
    * Ink the route onto the map: the whole route shows as a pencil line, then the ride is drawn over it with a head that travels along,
    * and stops appear as it passes them. Plays when `play` is true, again each time `run` changes, and then rests on the finished route.
@@ -27,10 +29,10 @@ type Props = {
 
 /**
  * A recorded ride on OpenStreetMap, fitted to the route. It is a picture, not a map to push around: touches pass
- * through, so the page behind it still scrolls. The map mounts after the first paint, and a ride with fewer
+ * through (a tap can open it larger, see `onPress`), so the page behind it still scrolls. The map mounts after the first paint, and a ride with fewer
  * than two points keeps the drawn route.
  */
-export function RideMap({ points, breaks, waypoints, height = media.mapCard, radius = 0, dark, tint = 'sky', ink }: Props) {
+export function RideMap({ points, breaks, waypoints, height = media.mapCard, radius = 0, dark, tint = 'sky', ink, onPress }: Props) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setMounted(true), 0);
@@ -51,7 +53,7 @@ export function RideMap({ points, breaks, waypoints, height = media.mapCard, rad
   }, [inking]);
   const art = <RouteArt points={points} tint={dark ? 'night' : tint} height={height} radius={radius} />;
   if (points.length < 2) return art;
-  return (
+  const picture = (
     <View pointerEvents="none" style={{ height }}>
       {mounted ? (
         <OsmMap
@@ -63,4 +65,6 @@ export function RideMap({ points, breaks, waypoints, height = media.mapCard, rad
       ) : art}
     </View>
   );
+  // The press is taken around the picture, not by the map: a drag that starts here still scrolls the page.
+  return onPress ? <Pressable accessibilityRole="button" accessibilityLabel="Open the ride map" onPress={onPress}>{picture}</Pressable> : picture;
 }

@@ -20,8 +20,10 @@ export type Motion = { /** The GPS's own error in metres. */ accM?: number; spee
  * `failed` is true while the road service cannot be reached; the next question waits longer after each failure. `rerouting` is true from
  * the moment the rider is sure to be off the road until a new way is in hand or they are back on it. `rerouted` counts the new ways found, so
  * the screen can buzz once for each.
+ *
+ * `via` are places the road must go through. `fallback` is asked for a kept road when the first question fails (no signal on a trip leg).
  */
-export function useDirections(here: LatLng | undefined, to: LatLng | undefined, opts: { /** False before the ride starts: a rider standing still is not off the road. */ reroute?: boolean; motion?: Motion } = {}): { directions?: Directions; failed: boolean; rerouting: boolean; rerouted: number } {
+export function useDirections(here: LatLng | undefined, to: LatLng | undefined, opts: { /** False before the ride starts: a rider standing still is not off the road. */ reroute?: boolean; motion?: Motion; via?: LatLng[]; fallback?: (to: LatLng, here: LatLng) => Directions | undefined } = {}): { directions?: Directions; failed: boolean; rerouting: boolean; rerouted: number } {
   const [directions, setDirections] = useState<Directions>();
   const [failedFlag, setFailed] = useState(false);
   const [rerouting, setRerouting] = useState(false);
@@ -55,7 +57,7 @@ export function useDirections(here: LatLng | undefined, to: LatLng | undefined, 
       inFlight.current = ctl;
       const m = opts.motion;
       const heading = m && m.speedMps >= HEADING_MIN_MPS ? m.headingDeg : undefined;
-      fetchDirections(from, dest, { heading, prefs: routePrefs(), signal: ctl.signal })
+      fetchDirections(from, dest, { heading, prefs: routePrefs(), signal: ctl.signal, via: opts.via })
         .then((d) => {
           // An answer for a question that is no longer the one wanted, or for a rider who has ridden on and is not on the new way, is not used.
           if (!isFresh(engine.current, seq, from, latest.current.here ?? from, d.line)) { engine.current = dropped(engine.current, nowMs()); return; }
@@ -63,7 +65,13 @@ export function useDirections(here: LatLng | undefined, to: LatLng | undefined, 
           askedTo.current = dest; setDirections(d); setFailed(false);
           if (isReroute) setRerouted((n) => n + 1);
         })
-        .catch(() => { if (ctl.signal.aborted) return; engine.current = failed(engine.current, nowMs()); setFailed(true); });
+        .catch(() => {
+          if (ctl.signal.aborted) return;
+          engine.current = failed(engine.current, nowMs()); setFailed(true);
+          // Only when there is no road in hand: a failed reroute keeps the live road rather than swap it for an old one.
+          const kept = isReroute ? undefined : opts.fallback?.(dest, from);
+          if (kept) { askedTo.current = dest; setDirections(kept); }
+        });
     };
     if (!directions) {
       const first = askFirst(engine.current, nowMs());

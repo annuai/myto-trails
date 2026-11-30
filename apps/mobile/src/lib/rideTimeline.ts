@@ -3,6 +3,7 @@
 import { haversine } from './geo';
 import type { LatLng } from './geo';
 import type { JournalEntry } from './journalEntries';
+import { isLegMarker } from './legs';
 import type { Waypoint } from '@/store/rides';
 
 /** What a timeline event is. */
@@ -63,6 +64,7 @@ export function rideTimeline(ride: TimelineRide, entries: JournalEntry[]): Timel
   }
 
   ride.waypoints.forEach((w, n) => {
+    if (isLegMarker(w)) return; // a skip is bookkeeping for the day, not something that happened on the road
     let best: LatLng | undefined; let bestD = Infinity;
     for (const pt of ride.points) { const d = haversine(pt, w); if (d < bestD) { bestD = d; best = pt; } }
     out.push({ key: `waypoint-${n}`, kind: 'waypoint', at: best?.t ?? ride.startedAt, lat: w.lat, lng: w.lng, text: w.name });

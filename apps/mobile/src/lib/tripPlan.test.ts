@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_START_TIME, dayIndexOn, expiringBefore, rangeText, REMIND_BEFORE_MIN, resizeDays, soonestTrip, startTimeText, tripStatus, whenText } from './tripPlan';
+import { DEFAULT_START_TIME, dayIndexOn, expiringBefore, rangeText, REMIND_BEFORE_MIN, resizeDays, soonestTrip, startTimeText, tripStatus, whenText, dayTitle, dayTrail } from './tripPlan';
 
 const trip = (startDate: string, days = 3, extra = {}) => ({ startDate, days: Array.from({ length: days }, (_, i) => ({ id: `d${i}` })), ...extra });
 
@@ -75,5 +75,21 @@ describe('resizeDays and documents', () => {
     expect(DEFAULT_START_TIME).toBe(420);
     expect(REMIND_BEFORE_MIN).toBe(10);
     expect(startTimeText(6 * 60 + 30)).toBe('6:30 AM');
+  });
+});
+
+describe('what a day is called', () => {
+  const stop = (name: string, extra = {}) => ({ id: name, name, kind: 'other' as const, ...extra });
+  it('is the first place to the last, leaving out pass-through places', () => {
+    expect(dayTitle({ id: 'd', stops: [stop('Bengaluru'), stop('Fuel'), stop('Madikeri'), stop('Kushalnagar', { via: true })] })).toBe('Bengaluru → Madikeri');
+    expect(dayTitle({ id: 'd', stops: [stop('Nandi')] })).toBe('Nandi');
+    expect(dayTitle({ id: 'd', stops: [stop('x', { via: true })] })).toBeUndefined();
+    expect(dayTitle({ id: 'd' })).toBeUndefined();
+    expect(dayTitle(undefined)).toBeUndefined();
+  });
+  it('has a trail only when one of its places carries one', () => {
+    expect(dayTrail({ id: 'd', stops: [stop('a'), stop('g', { line: { kind: 'gpx', points: [], distanceKm: 1 } })] })).toBeUndefined();
+    expect(dayTrail({ id: 'd', stops: [stop('a'), stop('Nandi', { line: { kind: 'trail', slug: 'n', status: 'caution', statusLabel: 'Check' } })] })).toEqual({ slug: 'n', name: 'Nandi', status: 'caution', statusLabel: 'Check' });
+    expect(dayTrail(undefined)).toBeUndefined();
   });
 });

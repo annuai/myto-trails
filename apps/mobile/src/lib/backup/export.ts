@@ -16,7 +16,7 @@ const toB64 = (b: Uint8Array) => { let s = ''; for (const x of b) s += String.fr
 /**
  * Writes a backup as a stream: a header, one encrypted record with all the data, then one encrypted record per photo
  * or voice file, then an end record. Each file is read, sealed and written before the next is read, so memory stays
- * about one file big however large the journal is. A photo or journal entry whose file is gone is left out.
+ * about one file big however large the journal is.  A photo or journal entry whose file is gone is left out, unless a cloud copy of it is named.
  */
 export async function writeBackup(snapshot: Snapshot, docs: PhotoSource, media: JournalSource, passphrase: string, out: ByteWriter, now = new Date()): Promise<{ fileName: string }> {
   if (passphrase.length < MIN_PASSPHRASE_LENGTH) throw new BackupError('weak-passphrase');
@@ -26,8 +26,10 @@ export async function writeBackup(snapshot: Snapshot, docs: PhotoSource, media: 
   let index = 0;
   const seal = async (record: unknown) => writeFrame(out, await sealRecord(key, utf8(JSON.stringify(record)), recordAad(createdAt, index++)));
 
-  const photos = snapshot.photos.filter((p) => docs.has(p.id));
-  const journal = snapshot.journal.filter((e) => e.kind === 'note' || media.has(e.id, e.kind));
+  // A record that names a cloud file stays even before the file has arrived here: a restore that dropped it would lose its caption,
+  // and sync would then delete the entry everywhere.
+  const photos = snapshot.photos.filter((p) => docs.has(p.id) || p.mediaBlob);
+  const journal = snapshot.journal.filter((e) => e.kind === 'note' || media.has(e.id, e.kind) || e.mediaBlob);
   await out.write(MAGIC);
   await writeFrame(out, utf8(JSON.stringify({ format: FORMAT, version: CURRENT_VERSION, createdAt, salt: toB64(salt) })));
   await seal({ t: 'meta', data: { ...snapshot, rides: snapshot.rides.filter((r) => !r.sample), photos, journal } });
@@ -39,8 +41,8 @@ export async function writeBackup(snapshot: Snapshot, docs: PhotoSource, media: 
     await seal({ t: 'file', k: kind, id, b64 });
     files++;
   };
-  for (const p of photos) await file('doc', p.id, () => docs.read(p.id));
-  for (const e of journal) if (e.kind !== 'note') await file(e.kind, e.id, () => media.read(e.id, e.kind as 'photo' | 'voice'));
+  for (const p of photos) if (docs.has(p.id)) await file('doc', p.id, () => docs.read(p.id));
+  for (const e of journal) if (e.kind !== 'note' && media.has(e.id, e.kind)) await file(e.kind, e.id, () => media.read(e.id, e.kind as 'photo' | 'voice'));
   await seal({ t: 'end', n: files });
   return { fileName: backupFileName(now) };
 }

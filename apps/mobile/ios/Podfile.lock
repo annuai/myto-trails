@@ -209,6 +209,30 @@ PODS:
   - ExpoRouter (58.0.31):
     - ExpoModulesCore
     - RNScreens
+  - ExpoScreenOrientation (58.0.4):
+    - ExpoModulesCore
+    - hermes-engine
+    - RCTRequired
+    - RCTTypeSafety
+    - React-bridging
+    - React-Core
+    - React-Core-prebuilt
+    - React-cxxstableapi
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - Yoga
   - ExpoSecureStore (58.0.3):
     - ExpoModulesCore
   - ExpoSensors (58.0.5):
@@ -271,6 +295,8 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
+  - NetworkKind (1.0.0):
+    - ExpoModulesCore
   - NitroImage (0.15.2):
     - hermes-engine
     - NitroModules
@@ -2169,6 +2195,8 @@ PODS:
     - React-utils (= 0.88.1)
     - ReactNativeDependencies
   - ReactNativeDependencies (0.88.1)
+  - RideActivity (1.0.0):
+    - ExpoModulesCore
   - RideAlarm (1.0.0):
     - ExpoModulesCore
   - RNCAsyncStorage (2.2.0):
@@ -2658,6 +2686,7 @@ DEPENDENCIES:
   - ExpoModulesWorkletsAdapter (from `../../../node_modules/expo-modules-core`)
   - ExpoNotifications (from `../../../node_modules/expo-notifications/ios`)
   - ExpoRouter (from `../../../node_modules/expo-router/ios`)
+  - ExpoScreenOrientation (from `../../../node_modules/expo-screen-orientation/ios`)
   - ExpoSecureStore (from `../../../node_modules/expo-secure-store/ios`)
   - ExpoSensors (from `../../../node_modules/expo-sensors/ios`)
   - ExpoSharing (from `../../../node_modules/expo-sharing/ios`)
@@ -2676,6 +2705,7 @@ DEPENDENCIES:
   - glog (from `build/rndeps-facades/glog`)
   - hermes-engine (from `../../../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
   - "MapLibreReactNative (from `../../../node_modules/@maplibre/maplibre-react-native`)"
+  - NetworkKind (from `../modules/network-kind/ios`)
   - NitroImage (from `../../../node_modules/react-native-nitro-image`)
   - NitroModules (from `../../../node_modules/react-native-nitro-modules`)
   - OfflineRouter (from `../modules/offline-router/ios`)
@@ -2760,6 +2790,7 @@ DEPENDENCIES:
   - ReactCodegen (from `build/generated/ios/ReactCodegen`)
   - ReactCommon/turbomodule/core (from `../../../node_modules/react-native/ReactCommon`)
   - ReactNativeDependencies (from `../../../node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec`)
+  - RideActivity (from `../modules/ride-activity/ios`)
   - RideAlarm (from `../modules/ride-alarm/ios`)
   - "RNCAsyncStorage (from `../../../node_modules/@react-native-async-storage/async-storage`)"
   - "RNCMaskedView (from `../../../node_modules/@react-native-masked-view/masked-view`)"
@@ -2851,6 +2882,8 @@ EXTERNAL SOURCES:
     :path: "../../../node_modules/expo-notifications/ios"
   ExpoRouter:
     :path: "../../../node_modules/expo-router/ios"
+  ExpoScreenOrientation:
+    :path: "../../../node_modules/expo-screen-orientation/ios"
   ExpoSecureStore:
     :path: "../../../node_modules/expo-secure-store/ios"
   ExpoSensors:
@@ -2888,6 +2921,8 @@ EXTERNAL SOURCES:
     :tag: hermes-v260318099.0.5
   MapLibreReactNative:
     :path: "../../../node_modules/@maplibre/maplibre-react-native"
+  NetworkKind:
+    :path: "../modules/network-kind/ios"
   NitroImage:
     :path: "../../../node_modules/react-native-nitro-image"
   NitroModules:
@@ -3054,6 +3089,8 @@ EXTERNAL SOURCES:
     :path: "../../../node_modules/react-native/ReactCommon"
   ReactNativeDependencies:
     :podspec: "../../../node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec"
+  RideActivity:
+    :path: "../modules/ride-activity/ios"
   RideAlarm:
     :path: "../modules/ride-alarm/ios"
   RNCAsyncStorage:
@@ -3123,6 +3160,7 @@ SPEC CHECKSUMS:
   ExpoModulesWorkletsAdapter: b395e6ebac830751dbaa6f3db74a4039f598d475
   ExpoNotifications: fa890b1d743fd72ca15c52ac9f9f23c76860e228
   ExpoRouter: 7c96a57464b14a338bef360493bcfe7190bcc5eb
+  ExpoScreenOrientation: 35a570ce183c24c5253ebd6c3f06bc1c939344ec
   ExpoSecureStore: 76bccb307911bd866852e6161dda9b1e8e281b99
   ExpoSensors: 1eb93696a200f9fd903e52c3cbe7ff152c486c9e
   ExpoSharing: 4831940284e0dd904b0522e027e85cd286e563d2
@@ -3141,6 +3179,7 @@ SPEC CHECKSUMS:
   glog: 3cf7cb46f743c4bc758ae3e6d9c15bd1b4cfd6d4
   hermes-engine: d7455f8ac403d445fb7d8b29ce61b0217de643ba
   MapLibreReactNative: 0a515f1f18c5f24ae353306558727ea2e1511426
+  NetworkKind: b6c9c3c1d65aa3b0f3349145f9d7970d69fa6de9
   NitroImage: eb713c7afe8fe1f6122d26e28d5c35f2b6495b82
   NitroModules: f1a11047ebbb0202a7d0033d6e99ad0527d34b00
   OfflineRouter: 5e1b137f15e3694d71f95d29015a642351707167
@@ -3224,6 +3263,7 @@ SPEC CHECKSUMS:
   ReactCodegen: 670bfd7c360cad80ab1451a1a3d163110d8ecc04
   ReactCommon: b63ce798b898ed77c6cfdeb80b18080161f52ed5
   ReactNativeDependencies: a5164c3ebbe90d992022b5d9cbabbf770a6d7d05
+  RideActivity: 9ddfedb06f459fdd6fdb8e46860a1f638d71a745
   RideAlarm: dfaf4ece71709253592393d83aeaaced12c8575a
   RNCAsyncStorage: 9aad1f18e1b3d98690ae696b01bd984054108916
   RNCMaskedView: 89bb912716973f9715102cfe932f3ca6793b21f9

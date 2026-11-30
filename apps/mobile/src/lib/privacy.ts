@@ -2,10 +2,11 @@
 
 import { haversine, nearPlacesRange, trimEnds, trimNearPlaces, type LatLng } from './geo';
 import { buildGpx } from './gpx';
+import { ownWaypoints } from './legs';
 
 export { trimEnds };
 
-/** How much of each end of a ride is left out of anything shared (a card, a route link): enough to hide a home or workplace. */
+/** How much of each end of a ride is left out of anything shared (a card, a GPX file): enough to hide a home or workplace. */
 export const SHARE_TRIM_M = 300;
 /** Points this close to the rider's saved Home or Work, at the start or end of a route, never leave the phone. */
 export const PLACE_TRIM_M = 500;
@@ -33,9 +34,9 @@ export function trimNearPlacesWithBreaks(points: LatLng[], breaks: number[] | un
 /** Whether `gpxForExport` would give a file: cheap enough for a button's disabled state, without building the text. */
 export const canExportGpx = (points: LatLng[], places: LatLng[], breaks?: number[]): boolean => trimNearPlacesWithBreaks(points, breaks, places).points.length >= 2;
 
-/** A GPX file of a ride or route for the share sheet, without its ends near Home or Work. Null when nothing is left to export. */
+/** A GPX file of a ride or route for the share sheet, without its ends near Home or Work or the names of trip places. Null when nothing is left to export. */
 export function gpxForExport(name: string, points: LatLng[], places: LatLng[], waypoints: { name: string; lat: number; lng: number; kind?: string }[] = [], breaks?: number[]): string | null {
   const t = trimNearPlacesWithBreaks(points, breaks, places);
   if (t.points.length < 2) return null;
-  return buildGpx(name, t.points, awayFromPlaces(waypoints, places), t.breaks);
+  return buildGpx(name, t.points, awayFromPlaces(ownWaypoints(waypoints), places), t.breaks);
 }

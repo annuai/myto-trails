@@ -91,6 +91,33 @@ describe('scan', () => {
   });
 });
 
+describe('removals made by hand', () => {
+  const todos = (rows: Item[], removed: Set<string>): Adapter => ({
+    kind: 'todo', list: () => rows, get: (id) => rows.find((r) => r.id === id), put: () => {}, remove: () => {},
+    removedAt: (id) => (removed.has(id) ? 50 : undefined), forgetRemoved: (id) => { removed.delete(id); },
+  });
+  const synced = (n: number): SyncState => ({ ...initialState('phone-aaaaaaaa'), enabled: true, baseline: Object.fromEntries(Array.from({ length: n }, (_, i) => [`todo:t${i}`, { hash: 'h', serverUpdatedAt: 1 }])) });
+
+  it('are sent however many they are, dated when made, while the rest of a mass loss is still held', () => {
+    const removed = new Set(['t0', 't1', 't2', 't3', 't4', 't5']);
+    expect(scan(synced(6), [todos([], removed)], 99).dirty['todo:t0']).toEqual({ updatedAt: 50, deleted: true });
+    const mixed = scan(synced(12), [todos([], removed)], 99);
+    expect(Object.keys(mixed.dirty).sort()).toEqual(['todo:t0', 'todo:t1', 'todo:t2', 'todo:t3', 'todo:t4', 'todo:t5']);
+    expect(mixed.held).toBe(6);
+  });
+
+  it('stop vouching for an item that is back', () => {
+    const removed = new Set(['t0']);
+    scan(synced(1), [todos([{ id: 't0', data: { a: 1 } }], removed)], 99);
+    expect(removed.size).toBe(0);
+  });
+
+  it('a change not sent keeps the time it was first seen', () => {
+    const a = todos([{ id: 't0', data: { a: 2 } }], new Set());
+    expect(scan(scan(synced(1), [a], 10), [a], 99).dirty['todo:t0']!.updatedAt).toBe(10);
+  });
+});
+
 describe('two phones', () => {
   it('a ride, with its points, reaches the second phone, and a rename comes back', async () => {
     const now = { t: 1_000_000 }; const s = server(now); const a = phone('dev-aaaa-0001', now); const b = phone('dev-bbbb-0002', now);
@@ -176,6 +203,20 @@ describe('two phones', () => {
     const after = scan(st, a.adapters, now.t + 1);
     expect(Object.values(after.dirty).some((d) => d.deleted)).toBe(false);
     expect(after.held).toBe(8);
+  });
+
+  // Bug: an Android phone showed no rides while sync said "up to date" and the server held 19. The ride list had been lost but the
+  // sync record still said "have it", so the pull skipped every ride. A held bulk delete must bring the rides back, not leave a gap.
+  it('puts back rides a phone lost, when the store is empty but sync remembers having them', async () => {
+    const now = { t: 1_000_000 }; const s = server(now); const a = phone('dev-aaaa-0001', now); const b = phone('dev-bbbb-0002', now);
+    for (let n = 0; n < 8; n++) a.editRide(`r${n}`, { name: `Ride ${n}` }, pts(5));
+    await sync(a, s, now); await sync(b, s, now);
+    expect(b.rides.size).toBe(8);
+    b.rides.clear(); // the phone lost its list; the sync record and cursor survive
+    await sync(b, s, now);
+    expect(b.rides.size).toBe(8);
+    expect([...s.recs.values()].some((r) => r.deleted)).toBe(false); // and the server never heard of a delete
+    expect(b.rides.get('r3')!.points).toHaveLength(5);
   });
 
   it('still sends a normal delete of one ride', () => {

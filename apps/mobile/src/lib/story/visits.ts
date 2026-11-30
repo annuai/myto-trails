@@ -64,7 +64,7 @@ const COPY: Record<VisitId, { title: string; body: string }[]> = {
 const BUTTON: Record<VisitId, string> = { hello: 'Hi, Pillion', waiting: 'Plan a ride', rest: 'Rest well', map: 'Open the trip', finished: 'Thanks, Pillion', campfire: 'Thanks, Pillion' };
 
 /** What a visit can lead to, when it leads anywhere. */
-const ROUTE: Partial<Record<VisitId, string>> = { waiting: '/plan' };
+const ROUTE: Partial<Record<VisitId, string>> = { waiting: '/trips' };
 
 /** The visit as shown. `rand` picks the line (injected so tests are exact); a map visit names the trip it is about. */
 export function visitOf(id: VisitId, opts: { rand?: () => number; trip?: { id: string; name: string } } = {}): Visit {

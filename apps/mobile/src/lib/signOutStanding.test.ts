@@ -3,7 +3,7 @@ import { create } from 'zustand';
 
 const h = vi.hoisted(() => {
   (globalThis as { __DEV__?: boolean }).__DEV__ = false;
-  return { calls: [] as string[], optIn: vi.fn(), revoke: vi.fn() };
+  return { calls: [] as string[], optIn: vi.fn(), revoke: vi.fn(), forget: vi.fn(async () => {}) };
 });
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('expo-crypto', () => ({}));
@@ -16,6 +16,7 @@ vi.mock('@/lib/imageCache', () => ({ wipeImageCache: vi.fn(async () => undefined
 vi.mock('@/store/submissionQueue', () => ({ useSubmissionQueue: { getState: () => ({ setItems: vi.fn() }) } }));
 vi.mock('@/store/myBike', () => ({ useMyBikeStore: { getState: () => ({ reset: vi.fn() }) } }));
 vi.mock('@/store/rides', () => ({ useRides: { getState: () => ({ rides: [] }) } }));
+vi.mock('@/store/syncKey', () => ({ forgetSync: h.forget }));
 vi.mock('@/store/auth', () => ({ useAuth: { getState: () => ({ token: 'tok', clear: vi.fn() }) } }));
 vi.mock('@/store/standingPref', async () => {
   const { standingPrefSlice } = await import('@/store/standingPrefCore');
@@ -23,12 +24,13 @@ vi.mock('@/store/standingPref', async () => {
 });
 
 import { useStandingPref } from '@/store/standingPref';
-import { signOut } from './signIn';
+import { deleteAccount, signOut } from './signIn';
 
 beforeEach(() => {
   h.calls = [];
   h.optIn.mockReset().mockImplementation(async (_t: string, on: boolean) => { h.calls.push(`optIn:${on}`); });
   h.revoke.mockReset().mockImplementation(async () => { h.calls.push('revoke'); });
+  h.forget.mockClear();
   useStandingPref.getState().reset();
 });
 
@@ -52,5 +54,13 @@ describe('signOut and standing', () => {
     await signOut();
     expect(h.revoke).toHaveBeenCalledTimes(1);
     expect(useStandingPref.getState().optIn).toBe(false);
+  });
+});
+
+describe('leaving the account and sync', () => {
+  it('sign-out and account delete both forget sync and its key', async () => {
+    await signOut();
+    await deleteAccount();
+    expect(h.forget).toHaveBeenCalledTimes(2);
   });
 });

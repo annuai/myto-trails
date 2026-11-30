@@ -15,6 +15,7 @@ import { useLeadActions } from '@/features/group/useLeadActions';
 import { RiderTiles } from '@/features/group/RiderTiles';
 import { DestinationSheet } from '@/features/group/DestinationSheet';
 import { useCanNavigate } from '@/features/group/useCanNavigate';
+import { useTypingUnlock } from '@/lib/useCanType';
 import { Button } from '@/ui/Button';
 import { ChoiceChip } from '@/ui/Chip';
 import { Field } from '@/ui/Field';
@@ -49,6 +50,7 @@ export function GroupSheet({ open, onClose, position, defaultName, onRider }: { 
   const [passing, setPassing] = useState(false);
   const lead = useLeadActions();
   const canNavigate = useCanNavigate();
+  const canSearch = useTypingUnlock(open && destOpen);
 
   const me = live.me;
   const now = nowMs();
@@ -108,7 +110,7 @@ export function GroupSheet({ open, onClose, position, defaultName, onRider }: { 
       {problem ? <Text variant="label" tone="stop">{problem}</Text> : null}
       </>)}
     </Sheet>
-    <DestinationSheet open={open && destOpen} onClose={() => setDestOpen(false)} near={position} current={live.regroup ?? undefined} onSet={async (p, name) => { await pin(p, name); }} onClear={() => void pin(null)} title="Group destination" />
+    <DestinationSheet open={open && destOpen} canType={canSearch} onClose={() => setDestOpen(false)} near={position} current={live.regroup ?? undefined} onSet={async (p, name) => { await pin(p, name); }} onClear={() => void pin(null)} title="Group destination" />
     {picked && !onRider ? <RiderSheet tile={picked} me={position} canNavigate={canNavigate} onClose={() => setPickedId(undefined)} /> : null}
     </>
   );

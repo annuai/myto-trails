@@ -4,7 +4,7 @@ import type { CohortRow } from '@moto-trails/domain';
 
 // The API client reads React Native's __DEV__ flag when it loads.
 vi.hoisted(() => { (globalThis as { __DEV__?: boolean }).__DEV__ = false; });
-vi.mock('@/store/persist', () => ({ storage: undefined }));
+vi.mock('@/store/persist', () => ({ storage: undefined, bigStorage: undefined }));
 vi.mock('@/store/standingPref', async () => {
   const { standingPrefSlice } = await import('@/store/standingPrefCore');
   return { useStandingPref: create(standingPrefSlice({ now: Date.now, current: () => undefined, fetchCohort: vi.fn() })) };

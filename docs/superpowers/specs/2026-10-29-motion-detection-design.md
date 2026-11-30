@@ -33,6 +33,14 @@ Rules, in order of strength:
 4. Step cadence present and no vibration: ON_FOOT. This is what stops a walk around the bike counting as riding.
 5. Evidence missing or conflicting: hold the previous state (hysteresis) and lower the confidence. Never flip on a single sample. Never answer "stopped" because data is missing.
 
+As built (2026-11-28), so a standing bike is not held locked:
+- Speed is the speed tile's displacement-confirmed one (`measureFix` in `lib/liveSpeed`), never the phone's raw reading.
+- Good GPS, under 4 km/h and drifting no further than 8 to 12 m (by accuracy) in 12 s: stopped, whatever the shaking (an idling engine on a mount). Shaking still decides when GPS is poor or too new to judge. Between 2 and 4 km/h with the position moving is CRAWLING, so no reading is left without an answer.
+- No fixes and a calm accelerometer already reads stopped (after the usual hold). Detector state lasts across a pause.
+- Activity recognition (`modules/ride-activity` through `lib/osActivity`; permission asked once, before a ride, only there) only shortens waits. Safety rule `gpsShowsTravel`: while GPS shows travel the bike is not stopped, and a "stationary" said then is ignored for 30 s.
+- A sure "stationary" (held 3 s) with slow, still fixes stops in 5 to 8 s instead of 20, idle shaking or not: about 12 to 15 s after the bike halts in replay (32 s without). It needs the phone's own speed reading (position alone let a walking-pace creep through), and fixes past 25 m only up to 35 m.
+- "Cycling" counts as a vehicle (Android says it of motorbikes); the step counter is its own evidence; OS readings are repeated for 90 s but never keep GPS fresh. Not yet run on a phone.
+
 Hysteresis is time-based per transition (leaving RIDING needs about 20 s of agreement, entering it about 5 s), so crawl and traffic lights do not flap.
 
 ### Consumers keep their meaning, get better inputs

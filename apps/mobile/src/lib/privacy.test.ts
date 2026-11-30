@@ -40,3 +40,13 @@ describe('forSharing', () => {
     expect(out.length).toBeLessThan(line.length);
   });
 });
+
+describe('gpxForExport and trip places', () => {
+  // The file is shared: arrival and skip records carry the names the rider gave their places.
+  it('leaves out every waypoint that records a trip day place', async () => {
+    const { gpxForExport } = await import('./privacy');
+    const gpx = gpxForExport('Ride', line, [], [{ name: 'Fuel 1', lat: 12.005, lng: 77 }, { name: "Ravi's house", lat: 12.006, lng: 77, stopId: 'a' } as { name: string; lat: number; lng: number }])!;
+    expect(gpx).toContain('Fuel 1');
+    expect(gpx).not.toContain('Ravi');
+  });
+});

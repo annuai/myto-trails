@@ -5,7 +5,7 @@ import { ridesAdapter } from './sync/adapters';
 import { useRides, type Ride } from '@/store/rides';
 
 // The store persists to AsyncStorage, which needs a phone; an in-memory stand-in is enough here.
-vi.mock('@/store/persist', () => ({ storage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined } }));
+vi.mock('@/store/persist', () => ({ storage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined }, bigStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined } }));
 
 const ride = (id: string, startedAt: number): Ride => ({ id, name: id, startedAt, durationSec: 60, distanceKm: 1, maxKmh: 40, points: [], waypoints: [] });
 const ids = () => useRides.getState().rides.map((r) => r.id);

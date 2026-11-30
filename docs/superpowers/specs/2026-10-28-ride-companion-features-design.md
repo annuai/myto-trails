@@ -75,6 +75,7 @@ Mirror the style of `apps/web/src/server/api/routes.ts` and `community-routes.ts
 - `GET /trails/:slug/condition-reports` (public) → recent reports with `kind`, `at`, `confirmations`, `disputes`, and a computed `fresh: boolean` (14 days).
 
 ### 4.4 Shared routes
+Sharing has ended: `POST` answers 410 and the app only stops old links ([places per trip day](2026-11-28-trip-day-legs-design.md)).
 - `POST /shared-routes` `{ name, points: [[lat,lng],...] (2..2000), waypoints?: [{name,lat,lng}] (max 50), distanceKm, elevationGainM? }` → `201 { id, url }`. Coordinates rounded to 5 decimals. Names stripped of web addresses.
 - `GET /shared-routes/:id` (public) → `{ name, points, waypoints, distanceKm, elevationGainM }`.
 - `DELETE /shared-routes/:id` (owner) → 204.

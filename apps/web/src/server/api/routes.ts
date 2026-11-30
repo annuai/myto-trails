@@ -31,6 +31,7 @@ import { rideRoutes } from "./ride-routes";
 import { trailmarkRoutes } from "./trailmark-routes";
 import { standingRoutes } from "./standing-routes";
 import { syncRoutes } from "./sync-routes";
+import { syncV2Routes } from "./sync-v2-routes";
 import { shopRoutes } from "./shop-routes";
 import { listCountries, registerInterest } from "../countries/countries";
 import { revokeToken } from "./tokens";
@@ -215,7 +216,8 @@ export const routes: RouteDef[] = [
     method: "GET", path: "/me", access: "token", summary: "Who the token belongs to",
     async handler(c) {
       const [u] = await c.sql`select display_name, email from app_user where id = ${c.userId}`;
-      return ok({ displayName: u?.display_name ?? "", email: u?.email ?? "", scopes: c.auth!.scopes, avatarUrl: await getAvatarUrl(c.sql, c.userId), bike: await getBike(c.sql, c.userId), profile: await myProfile(c) });
+      // `id`: the phone binds its sync key to the rider, who must read the same on every phone.
+      return ok({ id: c.userId, displayName: u?.display_name ?? "", email: u?.email ?? "", scopes: c.auth!.scopes, avatarUrl: await getAvatarUrl(c.sql, c.userId), bike: await getBike(c.sql, c.userId), profile: await myProfile(c) });
     },
   },
   {
@@ -441,6 +443,7 @@ export const routes: RouteDef[] = [
   ...trailmarkRoutes,
   ...standingRoutes,
   ...syncRoutes,
+  ...syncV2Routes,
   ...eventRoutes,
   ...shopRoutes,
 ];

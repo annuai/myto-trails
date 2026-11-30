@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { arrowIsFixed, safeMove } from './cameraMove';
+import { size, space } from '@/theme/tokens';
+import { canTilt, compassTop, followView, MAX_FOLLOW_ZOOM, safeMove, TILT_DEG, TILT_LEAD } from './cameraMove';
 
 describe('safeMove', () => {
   it('runs the move', () => {
@@ -23,9 +26,47 @@ describe('safeMove', () => {
   });
 });
 
-describe('arrowIsFixed', () => {
-  it('is fixed while the camera follows', () => expect(arrowIsFixed(true, true, true, false)).toBe(true));
-  it('stays a map marker while the map is left where the rider put it', () => expect(arrowIsFixed(true, true, false, false)).toBe(false));
-  // Bug: tapping "centre on me" made the arrow jump to the screen centre at once while the map was still flying to the rider.
-  it('stays a map marker during the flight back to the rider', () => expect(arrowIsFixed(true, true, true, true)).toBe(false));
+describe('followView', () => {
+  const at = { zoom: 15, covered: { top: 100, bottom: 60, left: 0 }, height: 760, tilted: false };
+  it('looks straight down, at the rider\'s own zoom, in the middle of the clear part', () => {
+    expect(followView(at)).toEqual({ pitch: 0, zoom: 15, padding: { top: 100, right: 0, bottom: 60, left: 0 } });
+  });
+  it('tilts, comes closer and sets the rider low in the clear part while navigating', () => {
+    expect(followView({ ...at, tilted: true })).toEqual({ pitch: TILT_DEG, zoom: 16, padding: { top: 100 + 600 * TILT_LEAD, right: 0, bottom: 60, left: 0 } });
+  });
+  it('never zooms past the closest the map follows at', () => {
+    expect(followView({ ...at, zoom: MAX_FOLLOW_ZOOM, tilted: true }).zoom).toBe(MAX_FOLLOW_ZOOM);
+  });
+  // Bug: after the phone turned, Android kept the padding of the other way up, because "nothing covered" was sent as no padding at all.
+  it('states the padding even when nothing covers the map', () => {
+    expect(followView({ zoom: 15, height: 400, tilted: false }).padding).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
+  });
+});
+
+describe('canTilt', () => {
+  // Bug: riding with no destination never offered the 3D view, because the tilt waited for the screen to be guiding somewhere.
+  it('tilts the live map that follows the rider, with or without a destination', () => {
+    expect(canTilt({ follow: true, pointer: true })).toBe(true);
+  });
+  it('stays flat on a small map that follows without a pointer, and on a map that does not follow', () => {
+    expect(canTilt({ follow: true })).toBe(false);
+    expect(canTilt({ pointer: true })).toBe(false);
+  });
+  it.each(['OsmMap.tsx', 'OsmMap.web.tsx', 'types.ts', '../../../app/ride/live.tsx'])('%s does not ask whether the screen is navigating', (file) => {
+    expect(readFileSync(join(__dirname, file), 'utf8')).not.toMatch(/\bnavigating\b[?=,}!&]/);
+  });
+});
+
+describe('compassTop', () => {
+  it('sits under the map\'s own enlarge button when the screen covers nothing there', () => {
+    expect(compassTop()).toBe(size.compact + space[4]);
+  });
+  // Bug: the live ride's two round buttons in the top right corner lay over the map's compass.
+  it('sits below whatever the screen floats over the top right corner', () => {
+    const buttons = space[3] + 2 * size.compact + space[2];
+    expect(compassTop(buttons)).toBeGreaterThan(buttons);
+  });
+  it('is told by the live ride how tall its buttons are', () => {
+    expect(readFileSync(join(__dirname, '../../../app/ride/live.tsx'), 'utf8')).toMatch(/topRight:/);
+  });
 });

@@ -22,8 +22,10 @@ vi.mock('@/store/motion', async () => ({ useMotion: await mk({ stopped: false })
 vi.mock('@/store/companion', async () => ({ useCompanion: await mk({ autoEnd: true, group: null as unknown }) }));
 vi.mock('@/store/guideTarget', async () => ({ useGuideTarget: await mk<{ to?: { lat: number; lng: number } }>({}) }));
 vi.mock('@/store/trips', async () => ({ useTrips: await mk({ trips: [] as unknown[] }) }));
-vi.mock('@/store/myRoutes', async () => ({ useMyRoutes: await mk({ routes: [] as unknown[], followId: undefined as string | undefined }) }));
 vi.mock('@/store/trails', async () => ({ useTrailStore: await mk({ nextTrip: undefined as unknown, offline: {} }) }));
+const legs = vi.hoisted(() => ({ view: { active: false, stops: [] as unknown[], progress: {}, leg: null as unknown, ahead: [] as unknown[], lineStop: undefined as unknown } }));
+vi.mock('@/store/legs', () => ({ legView: () => legs.view }));
+const noLegs = { ...legs.view };
 
 import { usePlaces as places } from '@/store/places';
 import { useRecorder as rec } from '@/store/recorder';
@@ -58,6 +60,7 @@ describe('AutoEndHost', () => {
     vi.clearAllMocks();
     n.endRide.mockResolvedValue('r1');
     now = 0; liveShowing = true;
+    legs.view = { ...noLegs };
     places.setState({ home: { lat: 0, lng: 0, label: 'Home', setAt: 1 }, work: undefined, endStrikes: { home: 0, work: 0 } });
     motion.setState({ stopped: false });
     companion.setState({ autoEnd: true, group: null });
@@ -198,6 +201,27 @@ describe('AutoEndHost', () => {
     await flush();
   });
 
+  it('does not end at home while the day still has a place to go to, and does once only home is left', async () => {
+    const far = { id: 'a', name: 'Coorg', point: { lat: 1, lng: 0 } };
+    legs.view = { ...noLegs, active: true, stops: [far], ahead: [far] };
+    arriveAndStand(10 * 60 * S, 200 * S);
+    await flush();
+    expect(n.notifyNow).not.toHaveBeenCalled();
+    const home = { id: 'h', name: 'Home', point: { lat: 0, lng: 0 } };
+    legs.view = { ...noLegs, active: true, stops: [home], ahead: [home] };
+    arriveAndStand(30 * 60 * S, 200 * S);
+    await flush();
+    expect(n.endRide).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not end at home while a line being followed still leads away', async () => {
+    const line = { id: 't', name: 'Loop', point: { lat: 0, lng: 0 }, line: { kind: 'gpx', points: [[0, 0], [1, 0]] } };
+    legs.view = { ...noLegs, active: true, stops: [line], lineStop: line };
+    arriveAndStand(10 * 60 * S, 200 * S);
+    await flush();
+    expect(n.notifyNow).not.toHaveBeenCalled();
+  });
+
   describe('recording profile', () => {
     const setProfile = vi.fn();
     const ride = (kmh: number, t: number) => { now = t; rec.setState((s) => ({ speedKmh: kmh, lastFixAt: t })); };
@@ -249,6 +273,17 @@ describe('AutoEndHost', () => {
       now = T + 140 * S;
       rec.setState({ lastFixAt: now, fixPoor: true } as never);
       expect(setProfile).toHaveBeenLastCalledWith('full');
+    });
+
+    it('a leg being ridden counts as navigating: battery saving waits until 10%', () => {
+      const place = { id: 'a', name: 'Coorg', point: { lat: 1, lng: 0 } };
+      battery.setState({ level: 15, charging: false });
+      legs.view = { ...noLegs, active: true, stops: [place], ahead: [place], leg: { target: place, via: [] } };
+      ride(40, 10 * 60 * S);
+      expect(setProfile).toHaveBeenLastCalledWith('full');
+      legs.view = { ...noLegs, active: true };
+      ride(40, 12 * 60 * S);
+      expect(setProfile).toHaveBeenLastCalledWith('saver');
     });
 
     it('does not ask for a profile when the background task is not recording', () => {

@@ -6,6 +6,9 @@ type Place = LatLng & { name?: string };
 /** A rider of the group the rider is going to, usually because they asked for help. */
 export type Rescue = { riderId: string; name: string; /** What they had signalled when the rider set off, so "all good now" is noticed. */ startStatus: GroupStatus };
 
+/** The screen is guiding somewhere the rider chose, so the trip day's places wait: nothing about them is judged, asked or shown. */
+export const legsAside = (g: { to?: unknown; rescue?: unknown }): boolean => !!(g.to || g.rescue);
+
 /**
  * Where the ride screen is guiding to. `to` is a place the rider asked for ("Navigate with Myto"). `rescue` is a rider of the group they have
  * gone to help: it comes first, and when it ends ("Continue the ride") the screen goes back to `to`, the route or the group's destination,

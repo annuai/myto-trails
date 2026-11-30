@@ -72,6 +72,9 @@ describe("GET /sync/pull", () => {
     const r = await call("GET", `/sync/pull?deviceId=${DEVICE}&since=2026-11-12T08:00:00Z&kinds=ride,todo&limit=9999`);
     expect(r.status).toBe(200);
     expect(sy.pullChanges).toHaveBeenCalledWith(expect.anything(), { userId: "u1", deviceId: DEVICE, since: new Date("2026-11-12T08:00:00Z"), kinds: ["ride", "todo"], limit: 200 });
+    sy.pullChanges.mockResolvedValueOnce({ changes: [], cursor: "c", more: false });
+    await call("GET", `/sync/pull?deviceId=${DEVICE}&frozen=read`);
+    expect(sy.pullChanges.mock.lastCall![1]).toMatchObject({ frozenRead: true });
   });
 });
 

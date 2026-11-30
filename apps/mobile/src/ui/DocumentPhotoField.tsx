@@ -3,7 +3,8 @@ import { Alert, Image, Platform, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, Plus } from 'lucide-react-native';
-import { deletePhoto, photoUri, savePhoto, type DocKind, type DocPhoto, type DocSide } from '@/lib/localMedia';
+import { deletePhoto, hasPhoto, photoUri, savePhoto, type DocKind, type DocPhoto, type DocSide } from '@/lib/localMedia';
+import { useMediaQueue } from '@/store/mediaQueue';
 import { useProfile } from '@/store/profile';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
@@ -19,6 +20,9 @@ export function DocumentPhotoField({ docKind, side, label }: Props) {
   const { c } = useTheme();
   const router = useRouter();
   const all = useProfile((s) => s.photos);
+  const synced = useMediaQueue((s) => s.enabled);
+  // A file fetched from the cloud changes no record: this is what draws it when it arrives.
+  const files = useMediaQueue((s) => s.items);
   const { addPhoto, removePhoto } = useProfile.getState();
   const photos = all.filter((p) => p.docKind === docKind && p.side === side);
   const [busy, setBusy] = useState(false);
@@ -72,7 +76,9 @@ export function DocumentPhotoField({ docKind, side, label }: Props) {
       <Inline gap={2} wrap>
         {photos.map((p) => (
           <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`${label} photo`} onPress={() => open(p)} style={tile}>
-            <Image source={{ uri: photoUri(p.id) }} style={{ width: '100%', height: '100%' }} />
+            {hasPhoto(p.id)
+              ? <Image key={files[`document:${p.id}`]?.stamp} source={{ uri: photoUri(p.id) }} style={{ width: '100%', height: '100%' }} />
+              : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space[1] }}><Text variant="caption" tone="muted" style={{ textAlign: 'center' }}>Not on this phone yet</Text></View>}
           </Pressable>
         ))}
         <Pressable accessibilityRole="button" accessibilityLabel={`Add photo of ${label}`} disabled={busy} onPress={() => source()} style={[tile, { alignItems: 'center', justifyContent: 'center', gap: space[1] }]}>
@@ -80,7 +86,7 @@ export function DocumentPhotoField({ docKind, side, label }: Props) {
           <View><Text variant="caption" tone="muted">{busy ? 'Saving…' : 'Add'}</Text></View>
         </Pressable>
       </Inline>
-      {error ? <Text variant="caption" tone="stop">{error}</Text> : <Text variant="caption" tone="muted">Kept on this phone only.</Text>}
+      {error ? <Text variant="caption" tone="stop">{error}</Text> : <Text variant="caption" tone="muted">{synced ? 'Kept on this phone, with an encrypted copy in your cloud.' : 'Kept on this phone.'}</Text>}
     </Stack>
   );
 }

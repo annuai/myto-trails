@@ -27,9 +27,9 @@ import { clockLabel } from '@/lib/community';
 import { useCompanion } from '@/store/companion';
 import { PlanTripSheet } from '@/features/trip/PlanTripSheet';
 import { RideStartActions } from '@/features/trip/RideStartActions';
-import { chooseDayRoute, recordNow, startTodaysRide, startTrip } from '@/features/trip/startTrip';
+import { chooseDayRoute, recordNow, rideLoneTrail, startTodaysRide, startTrip } from '@/features/trip/startTrip';
 import { TripCard } from '@/features/trip/TripCard';
-import { dayIndexOn, rangeText, soonestTrip, startTimeText, tripStatus, whenText } from '@/lib/tripPlan';
+import { dayIndexOn, dayTrail, rangeText, soonestTrip, startTimeText, tripStatus, whenText } from '@/lib/tripPlan';
 import { todayISO } from '@/lib/dates';
 import { useTrips } from '@/store/trips';
 import { space } from '@/theme/tokens';
@@ -167,11 +167,8 @@ export default function Home() {
         <Button variant="danger" icon={Trash2} label="Discard" onPress={() => void discardRecovered()} />
       </Sheet>
     </>}>
-      {/* Landscape: the next-ride cluster is the tall left column; the latest ride and the lists under it make the right one, so the two come out about equal. Portrait keeps this list's order. */}
-      <Columns
-        rightStartsWithSection
-        items={[
-        { key: 'now', side: 'left', node: <>
+      {/* Landscape: the next-ride cluster on the left, the lists and the latest ride on the right. */}
+      <Columns rightStartsWithSection left={<>
       <MomentCard />
       {recoverable ? (
         <View style={{ marginBottom: space[3] }}>
@@ -223,7 +220,7 @@ export default function Home() {
       {focused ? null : <>
       {nextTripPlan ? (
         <TripCard trip={nextTripPlan} onOpen={() => router.push(`/trips/${nextTripPlan.id}`)} footer={planStatus === 'ready' || planStatus === 'active' ? (
-          <RideStartActions route={nextTripPlan.days?.[dayIndexOn(nextTripPlan, today) ?? 0]?.route} onNavigate={() => chooseDayRoute(nextTripPlan.id)}
+          <RideStartActions trail={dayTrail(nextTripPlan.days?.[dayIndexOn(nextTripPlan, today) ?? 0])} onNavigate={() => chooseDayRoute(nextTripPlan.id)}
             label={planStatus === 'ready' ? 'Start trip' : `Record day ${(dayIndexOn(nextTripPlan, today) ?? 0) + 1}`}
             onStart={() => (planStatus === 'ready' ? startTrip(nextTripPlan.id, router) : startTodaysRide(nextTripPlan.id, router))} />
         ) : undefined} />
@@ -249,7 +246,7 @@ export default function Home() {
         ) : (
           <ScalePressable scaleTo={0.98} accessibilityRole="button" accessibilityLabel="Plan your next ride" onPress={() => setPlanTripOpen(true)}>
             <HeroCard eyebrow="Next ride" title="Plan your next ride">
-              <Text variant="label" tone="muted">Plan a trip with a date and a route for each day, or pick a trail. It shows up here with its checklist.</Text>
+              <Text variant="label" tone="muted">Plan a trip with a date and places for each day, or pick a trail. It shows up here with its checklist.</Text>
             </HeroCard>
           </ScalePressable>
         )
@@ -257,7 +254,7 @@ export default function Home() {
       </>}
       <View style={{ marginTop: space[3], gap: space[3] }}>
         {focused || (nextTripPlan && (planStatus === 'ready' || planStatus === 'active')) ? null
-          : trail && !nextTripPlan ? <RideStartActions route={{ kind: 'trail', slug: trail.slug, name: trail.name, status: trail.status, statusLabel: trail.statusLabel }} label="Start ride" onStart={() => recordNow(router)} />
+          : trail && !nextTripPlan ? <RideStartActions trail={trail} label="Start ride" onStart={() => { rideLoneTrail(trail); recordNow(router); }} />
           : firstTimer ? null
           : <Button label={trail ? 'Start ride' : 'Find a trail'} arrow onPress={() => router.push(trail ? '/ride' : '/trails')} />}
         <LiveGroupCard onOpen={() => setGroupOpen(true)} />
@@ -270,8 +267,7 @@ export default function Home() {
         ) : null}
       </View>
 
-        </> },
-        { key: 'lists', side: 'right', at: 1, node: <>
+      </>} right={<>
       {planned.length ? (
         <>
           <SectionTitle>Planned trips</SectionTitle>
@@ -306,8 +302,6 @@ export default function Home() {
 
       {focused ? null : <View style={{ marginTop: space[6] }}><ListCard><Row icon={ShoppingBag} label="Shop" sub="Gear picked for the road. You buy on the myto-moto website." onPress={() => router.push('/shop')} /></ListCard></View>}
 
-        </> },
-        { key: 'latest', side: 'right', at: 0, node: <>
       {focused ? null : <>
       <SectionTitle>Your latest ride</SectionTitle>
       {latest ? (
@@ -327,9 +321,7 @@ export default function Home() {
         <Button variant="soft" label="All rides" arrow onPress={() => router.push('/rides')} />
       </View> : null}
       </>}
-        </> },
-        ]}
-      />
+      </>} />
     </Screen>
   );
 }

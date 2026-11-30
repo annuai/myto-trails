@@ -22,7 +22,7 @@ export default function Journals() {
   return (
     <Screen footer={<Button icon={Plus} label="Start a journal" onPress={start} />}>
       <BackHeader title="You" right={<IconButton icon={Plus} label="Start a journal" onPress={start} />} />
-      <PageTitle sub="Notes, voice and photos, on a ride or on their own. They stay on this phone.">Journal</PageTitle>
+      <PageTitle sub="Notes, voice and photos, on a ride or on their own. Kept on this phone, and synced only if you turn that on.">Journal</PageTitle>
       {groups.length ? (
         <ListCard>
           {groups.map((g) => (

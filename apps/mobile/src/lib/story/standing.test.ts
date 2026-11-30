@@ -29,6 +29,8 @@ describe('summaryOf', () => {
   it('drops the sample ride and a ride with no waypoint', () => {
     expect(summaryOf(ride({ sample: true }), 'x')).toBeUndefined();
     expect(summaryOf(ride({ waypoints: [] }), 'x')).toBeUndefined();
+    // A trip's leg records are not the rider's waypoints.
+    expect(summaryOf(ride({ waypoints: [{ name: 'Coorg', lat: 12.4, lng: 75.7, stopId: 's1', leg: 'arrived' }] }), 'x')).toBeUndefined();
   });
 });
 

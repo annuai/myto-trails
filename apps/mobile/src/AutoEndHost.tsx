@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { create } from 'zustand';
 import { endRide } from '@/features/ride/endRide';
-import { followedRouteEnd } from '@/features/ride/followedRouteEnd';
+import { followedRouteEnd, lineEnd } from '@/features/ride/followedRouteEnd';
+import { liveShowingNow } from '@/lib/liveShowing';
 import { ARRIVE_RADIUS_M } from '@/lib/autoArrive';
 import { setRecordingProfile } from '@/lib/backgroundLocation';
-import { haversine } from '@/lib/geo';
+import { haversine, type LatLng } from '@/lib/geo';
 import { startAutoEnd, stepAutoEnd, type AutoEndState } from '@/lib/homeRoute/autoEnd';
 import { notifier, useTappedRoute } from '@/lib/notifier';
 import { chooseProfile, WAKE_KMH, type RecordingProfile } from '@/lib/recordingProfile';
@@ -14,6 +14,7 @@ import { tripStatus } from '@/lib/tripPlan';
 import { useBattery } from '@/store/battery';
 import { useCompanion } from '@/store/companion';
 import { useGuideTarget } from '@/store/guideTarget';
+import { legView } from '@/store/legs';
 import { useMotion } from '@/store/motion';
 import { usePlaces } from '@/store/places';
 import type { PlaceKind } from '@/store/places';
@@ -25,13 +26,24 @@ export const WARN_ID = 'auto-end-warn';
 const ASK_ID = 'auto-end-ask';
 const LIVE = '/ride/live';
 
+export { liveShowingNow };
+
 type Prompt = { kind: PlaceKind; action: 'warn' | 'ask'; text: string };
 /** What the live screen shows while auto-end is warning or asking. `ending`: auto-end is saving the ride, so the screen leaves it to the host. */
 export const useAutoEndPrompt = create<{ prompt: Prompt | null; ending: boolean; keep: () => void; end: () => void }>(() => ({ prompt: null, ending: false, keep: () => {}, end: () => {} }));
 
-/** The live screen is what the rider sees: its route is on top and the app is in front (a locked phone shows nothing). */
-export function liveShowingNow(path: string, app: string | null | undefined = AppState.currentState): boolean {
-  return path === LIVE && app === 'active';
+/** Whether the rider is on the way to somewhere: a leg or its line, or with no legs a trail. A day's places not yet being ridden to do not count. */
+function followingRoute(): boolean {
+  const legs = legView();
+  return legs.active ? !!legs.leg || !!legs.lineStop : !!followedRouteEnd();
+}
+
+/** Whether there is still somewhere further than the arrival radius to go: a place left on the day, or the end of the route being followed. */
+function routeAhead(pos: LatLng): boolean {
+  const far = (p: LatLng | undefined) => !!p && haversine(pos, p) > ARRIVE_RADIUS_M;
+  const legs = legView();
+  if (!legs.active) return far(followedRouteEnd());
+  return legs.ahead.some((s) => far(s.point)) || (!!legs.lineStop && far(lineEnd(legs.lineStop)));
 }
 
 /** "Arrived home", "Arrived at work", or the rider's own name for the place. */
@@ -82,7 +94,7 @@ export function watchAutoEnd(d: Deps): () => void {
     const bat = useBattery.getState();
     const next = chooseProfile({
       current: profile, lastSwitchAt: switchedAt, now, batteryPct: bat.level, charging: bat.charging,
-      navigating: !!g.to || !!g.rescue || !!followedRouteEnd(),
+      navigating: !!g.to || !!g.rescue || followingRoute(),
       stoppedForMs,
       speedKmh: wake ? Math.max(s.speedKmh, WAKE_KMH) : s.speedKmh,
       enabled: useCompanion.getState().batterySaver,
@@ -135,11 +147,10 @@ export function watchAutoEnd(d: Deps): () => void {
     if (s.lastFixAt === prev.lastFixAt || ended || !useCompanion.getState().autoEnd) return;
     const pos = s.points[s.points.length - 1];
     const { home, work, endStrikes } = usePlaces.getState();
-    const routeEnd = followedRouteEnd();
     const step = stepAutoEnd(state, {
       now, pos, posAt: s.lastFixAt,
       places: { ...(home ? { home: { lat: home.lat, lng: home.lng } } : {}), ...(work ? { work: { lat: work.lat, lng: work.lng } } : {}) },
-      ride: { running: true, paused: s.paused, startedAt: s.startedAt, meters: s.meters, source: s.source, waypointsAhead: !!routeEnd && !!pos && haversine(pos, routeEnd) > ARRIVE_RADIUS_M },
+      ride: { running: true, paused: s.paused, startedAt: s.startedAt, meters: s.meters, source: s.source, waypointsAhead: !!pos && routeAhead(pos) },
       inGroupRide: !!useCompanion.getState().group,
       tripActive: useTrips.getState().trips.some((t) => tripStatus(t) === 'active'),
       guideTo: useGuideTarget.getState().to,

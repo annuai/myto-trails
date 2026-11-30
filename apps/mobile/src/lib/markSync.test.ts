@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/store/persist', () => ({ storage: undefined }));
+vi.mock('@/store/persist', () => ({ storage: undefined, bigStorage: undefined }));
 
 import { syncMarks, syncMarksWhenReady } from './markSync';
 import { fakeStore } from './testHydration';

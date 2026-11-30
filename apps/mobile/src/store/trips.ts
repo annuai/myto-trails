@@ -3,13 +3,16 @@ import { persist } from 'zustand/middleware';
 import { todayISO } from '@/lib/dates';
 import { uid } from '@/lib/id';
 import { newItems, STARTER_ITEMS, type ChecklistItem } from '@/lib/tripChecklist';
-import { DEFAULT_START_TIME, resizeDays, tripStatus, type TripDay, type TripRoute } from '@/lib/tripPlan';
-import { copyDays } from '@/lib/tripStops';
+import { readLegacyRoutes } from '@/lib/legacyRoutes';
+import { normalizeTrip } from '@/lib/tripMigrate';
+import { DEFAULT_START_TIME, resizeDays, tripStatus, type TripDay } from '@/lib/tripPlan';
+import { copyDays, type TripStop } from '@/lib/tripStops';
 import { storage } from './persist';
+import { noteRemoved } from './syncLocal';
 import { useTodos } from './todos';
 
 /**
- * A trip: a name, a start date and some days, each with a route. The rides recorded on it, and its pack list (which are to-dos
+ * A trip: a name, a start date and some days, each with places to go. The rides recorded on it, and its pack list (which are to-dos
  * due on the start date), belong to it. A trip with no start date is an older one that only gathers rides.
  */
 export type Trip = {
@@ -24,15 +27,15 @@ export type Trip = {
 };
 
 /** What is needed to create a trip. */
-export type NewTrip = { name: string; startDate?: string; startTime?: number; dayCount?: number; route?: TripRoute };
+export type NewTrip = { name: string; startDate?: string; startTime?: number; dayCount?: number; /** The first day's first place. */ stop?: TripStop };
 
 type State = {
   trips: Trip[];
   create: (t: NewTrip) => string;
   /** Rename, move the start date (its pack to-dos move with it) or change how many days it has. */
   update: (id: string, patch: { name?: string; startDate?: string; startTime?: number; dayCount?: number }) => void;
-  setDay: (id: string, dayId: string, patch: Partial<Pick<TripDay, 'note' | 'route' | 'stops'>>) => void;
-  /** A new trip with the same days (routes, stops, notes) and pack list, on a new start date. Rides and progress are not copied. Returns its id. */
+  setDay: (id: string, dayId: string, patch: Partial<Pick<TripDay, 'note' | 'stops'>>) => void;
+  /** A new trip with the same days (places, notes) and pack list, on a new start date. Rides and progress are not copied. Returns its id. */
   duplicate: (id: string, startDate: string) => string | undefined;
   addTodos: (id: string, titles: string[]) => void;
   addStarterTodos: (id: string) => void;
@@ -55,10 +58,10 @@ export const useTrips = create<State>()(
   persist(
     (set, get) => ({
       trips: [],
-      create: ({ name, startDate, startTime, dayCount = 1, route }) => {
+      create: ({ name, startDate, startTime, dayCount = 1, stop }) => {
         const id = uid();
         const days = resizeDays(undefined, dayCount, uid);
-        if (route) days[0] = { ...days[0]!, route };
+        if (stop) days[0] = { ...days[0]!, stops: [stop] };
         set((s) => ({ trips: [{ id, name: name.trim() || 'My trip', rideIds: [], createdAt: Date.now(), ...(startDate ? { startDate, startTime: startTime ?? DEFAULT_START_TIME, days } : {}) }, ...s.trips] }));
         return id;
       },
@@ -91,13 +94,28 @@ export const useTrips = create<State>()(
       addStarterTodos: (id) => get().addTodos(id, STARTER_ITEMS),
       start: (id) => set(mapTrip(id, (t) => (t.startedAt ? t : { ...t, startedAt: Date.now() }))),
       end: (id) => set(mapTrip(id, (t) => (t.endedAt ? t : { ...t, endedAt: Date.now() }))),
-      remove: (id) => { useTodos.setState((s) => ({ todos: s.todos.filter((t) => t.tripId !== id) })); set((s) => ({ trips: s.trips.filter((t) => t.id !== id) })); },
+      remove: (id) => {
+        noteRemoved('todo', useTodos.getState().todos.filter((t) => t.tripId === id).map((t) => t.id));
+        useTodos.setState((s) => ({ todos: s.todos.filter((t) => t.tripId !== id) }));
+        noteRemoved('trip', [id]);
+        set((s) => ({ trips: s.trips.filter((t) => t.id !== id) }));
+      },
       addRide: (tripId, rideId) => set(mapTrip(tripId, (t) => (t.rideIds.includes(rideId) ? t : { ...t, rideIds: [...t.rideIds, rideId] }))),
       removeRide: (tripId, rideId) => set(mapTrip(tripId, (t) => ({ ...t, rideIds: t.rideIds.filter((r) => r !== rideId) }))),
       attachToActive: (rideId) => { const t = get().trips.find((x) => tripStatus(x, todayISO()) === 'active'); if (t) get().addRide(t.id, rideId); },
       forgetRide: (rideId) => set((s) => ({ trips: s.trips.map((t) => ({ ...t, rideIds: t.rideIds.filter((r) => r !== rideId) })) })),
       wipe: () => set({ trips: [] }),
     }),
-    { name: 'myto-trips', storage },
+    {
+      name: 'myto-trips', storage, version: 1,
+      // 0 to 1: a day's route became places. This must never throw: zustand would leave the store empty and unhydrated, and the next
+      // write would save that over the rider's trips. Whatever cannot be converted yet stays as it was (`lib/tripMigrate.run` retries).
+      migrate: async (saved) => {
+        const s = saved as State;
+        if (!Array.isArray(s?.trips)) return s;
+        const routes = await readLegacyRoutes();
+        return { ...s, trips: s.trips.map((t) => normalizeTrip(t, routes)) };
+      },
+    },
   ),
 );

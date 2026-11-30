@@ -85,7 +85,7 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Myto Moto records voice notes for your ride journal. They stay on this phone.</string>
 	<key>NSMotionUsageDescription</key>
-	<string>Myto Moto uses motion data to tell riding from walking, so stops and break reminders are accurate.</string>
+	<string>Myto Moto uses motion and activity data to tell riding from standing still and walking, so notes and search open sooner when you stop. It stays on your phone.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Myto Moto saves club photos to your photo library when you tap Save.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

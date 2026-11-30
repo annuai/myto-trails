@@ -21,7 +21,7 @@ A screen should need almost no numbers of its own: it picks components and passe
 | `radius` | `control` 16, `card` 24, `thumb` 18, `sheet` 28, `chip` 999 | Corners. `chip` is any pill or circle |
 | `size` | `target` 48, `compact` 44, `chip` 32, `button` 56, `bigButton` 72, `textArea` 112, `row` 64, `rowTall` 72, `ride` 88, `rule` 2, `outline` 1.5, `dot` 10, `header` 56, `screenX` 20 | Control and row sizes, border lines |
 | `media` | avatars, club covers, bike pictures, `trailThumb`, `trailTileW/H`, `trailPhotoW/H`, `mapCard`, `riderTile` | Fixed picture sizes |
-| `layout` | `barMax` 520, `wideMax` 560, `frame` 430, `frameLandscape` 932 | Widest a bar or sheet gets; the web test frame |
+| `layout` | `columnMin` 280, `barMax` 520, `wideMax` 560, `frame` 430, `frameLandscape` 932 | Widest a bar or sheet gets; the web test frame |
 | `opacity` | `overlay`, `pressed`, `disabled`, `stale` | Dimmed and pressed states |
 | `scrim` | `sheet`, `hold`, `track`, `clear` | Translucent colours over other things |
 | `shadow` | `bar`, `ride`, `record`, `header` | Floating things. Spread one into a style |
@@ -74,6 +74,7 @@ The test computes WCAG 2.2 ratios for every text tone on every surface, in both 
 4. **No numbers in conditions.** `landscape ? tabBar.recordLandscape : tabBar.record`, never `landscape ? 60 : 72`.
 5. **Add a component, not a pile of styles.** Row of three buttons, card with a title, list row: if two screens write the same `View` with the same style, it should be a component in `src/ui`.
 6. **Pages get their rhythm from the title.** The first thing under a `PageTitle` that is a `SectionTitle` takes `first`, so the title's gap is not doubled.
+7. **Drag to re-order is `ui/SortableList`.** The drag starts on a held handle, so the page still scrolls; a sheet passes `scrollEnabled={!dragging}`.
 
 ## What the 2026-10-30 refactor changed
 

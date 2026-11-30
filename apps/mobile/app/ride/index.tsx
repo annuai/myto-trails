@@ -8,13 +8,15 @@ import { DestinationSheet } from '@/features/group/DestinationSheet';
 import { useDirections } from '@/features/ride/useDirections';
 import { StartBar, TrailHint } from '@/features/trip/RideStartActions';
 import { useGuideTarget } from '@/store/guideTarget';
+import { useLegs } from '@/store/legs';
 import { goHome } from '@/features/home/goHome';
 import { usePlaces } from '@/store/places';
 import { useRideDraft } from '@/store/rideDraft';
 import { findHabits } from '@/lib/habit';
 import { rideTitle } from '@/lib/rideTitle';
 import { asText, distanceKm, durationParts } from '@/lib/units';
-import { chooseDayRoute, startTodaysRide, startTrip } from '@/features/trip/startTrip';
+import { chooseDayRoute, rideLoneTrail, startTodaysRide, startTrip } from '@/features/trip/startTrip';
+import { RouteSheet } from '@/features/ride/RouteSheet';
 import { plannedSlots, slotTimeText } from '@/lib/plannedRides';
 import { useTrips } from '@/store/trips';
 import { radius, space } from '@/theme/tokens';
@@ -31,16 +33,19 @@ import { SIM_GROUP_ID } from '@/lib/groupSim';
 import { prepareSimRide, SIM_TRAIL_SLUG } from '@/lib/simRide';
 import { useSimRide } from '@/store/simRide';
 import { useCompanion } from '@/store/companion';
-import { useMyRoutes } from '@/store/myRoutes';
 import { needsSettings } from '@/lib/rideAccess';
 import { needsAlwaysExplainer, requestRideLocationAccess, rideLocationAccess } from '@/lib/backgroundLocation';
+import { motionAskDue } from '@/lib/motionAsk';
+import { requestActivityPermission } from '@/lib/osActivity';
+import { useTypingUnlock } from '@/lib/useCanType';
+import { useMotionAsk } from '@/store/motionAsk';
 import { useLocation } from '@/store/location';
 import { useRecorder } from '@/store/recorder';
 import { OsmMap } from '@/ui/map/OsmMap';
 import { dueInfo } from '@/lib/todos';
 import { papersSummary, paperStatus } from '@/lib/documentEntries';
 import { todayISO } from '@/lib/dates';
-import { dayIndexOn, tripStatus, type TripRoute } from '@/lib/tripPlan';
+import { dayIndexOn, dayTitle, dayTrail, tripStatus, type DayTrail } from '@/lib/tripPlan';
 import { tripChecks } from '@/lib/tripReadiness';
 import { useProfile } from '@/store/profile';
 import { totalKm, useRides } from '@/store/rides';
@@ -85,6 +90,7 @@ export default function RideReady() {
   const lowBattery = useSimRide((s) => s.lowBattery);
   const mapDebug = useSimRide((s) => s.mapDebug);
   const [explain, setExplain] = useState(false);
+  const [askMotion, setAskMotion] = useState(false);
   const [checkinOpen, setCheckinOpen] = useState(checkinParam === '1');
   const [groupOpen, setGroupOpen] = useState(false);
   // Solo or with a group. A group that is on always shows as Group; the first time this screen opens, the explainer opens over it.
@@ -100,7 +106,6 @@ export default function RideReady() {
   const groupMode = !!group || together;
   const [signInProblem, setSignInProblem] = useState<string>();
   const autoPause = useCompanion((s) => s.autoPause);
-  const myRoute = useMyRoutes((s) => s.routes.find((r) => r.id === s.followId));
   const { licence, vehicle, contacts } = useProfile();
   const rides = useRides((s) => s.rides);
   const { offline, nextTrip } = useTrailStore();
@@ -110,7 +115,7 @@ export default function RideReady() {
   const trips = useTrips((s) => s.trips);
   // Planned rides for today, closest to the time now first. A trail picked on its own page (no trip) gets a card too.
   const slots = useMemo(() => plannedSlots(trips, new Map(trips.map((t) => [t.id, rides.filter((r) => t.rideIds.includes(r.id)).map((r) => r.startedAt)]))), [trips, rides]);
-  const loneTrail = trail && !slots.some((s) => { const r = s.trip.days?.[s.dayIndex]?.route; return r?.kind === 'trail' && r.slug === trail.slug; }) ? trail : undefined;
+  const loneTrail = trail && !slots.some((s) => dayTrail(s.trip.days?.[s.dayIndex])?.slug === trail.slug) ? trail : undefined;
   // The trip under way (or ready to start) adds its own rows: today's route and how much of the pack list is done.
   const trip = useTrips((s) => s.trips.find((t) => { const st = tripStatus(t, todayISO()); return st === 'active' || st === 'ready'; }));
   const pack = todos.filter((t) => !!trip && t.tripId === trip.id);
@@ -124,6 +129,13 @@ export default function RideReady() {
   const dest = useRideDraft((s) => s.dest);
   const setDest = useRideDraft((s) => s.setDest);
   const [destOpen, setDestOpen] = useState(false);
+  const [routeOpen, setRouteOpen] = useState(false);
+  /** An imported GPX track waiting for this ride, and the route of its own a recording ride is following. */
+  const gpxTrack = useRideDraft((s) => s.track);
+  const adhoc = useLegs((s) => (s.plan && 'adhoc' in s.plan ? s.plan.adhoc[0] : undefined));
+  const lineShown = useLegs((s) => s.lineShown);
+  const routeName = (running ? adhoc?.name : gpxTrack?.name) ?? trail?.name;
+  const canSearch = useTypingUnlock(destOpen);
   // In Group mode the place is the group's: once there is a group it is the one the leader pinned, before that the one chosen for it.
   const groupDest = group && live.regroup ? { lat: live.regroup.lat, lng: live.regroup.lng, name: live.regroup.note ?? 'A spot on the map' } : undefined;
   const mapDest = group ? groupDest ?? dest : dest;
@@ -142,31 +154,33 @@ export default function RideReady() {
   if (papers) checks.push({ label: 'Documents', status: papers.status, word: papers.word, go: '/documents' });
   if (trip) {
     const day = trip.days?.[dayIndexOn(trip, todayISO()) ?? 0];
-    for (const c of tripChecks({ route: day?.route, pack: { total: pack.length, done: pack.filter((t) => t.done).length } })) checks.push({ ...c, go: `/trips/${trip.id}` });
+    for (const c of tripChecks({ places: day?.stops?.filter((s) => !s.via).length ?? 0, pack: { total: pack.length, done: pack.filter((t) => t.done).length } })) checks.push({ ...c, go: `/trips/${trip.id}` });
   }
   if (trail) checks.push(offline[trail.slug] ? { label: `Offline pack: ${trail.name}`, status: 'good', word: 'Ready' } : { label: `Offline pack: ${trail.name}`, status: 'caution', word: 'Not downloaded', go: `/trail/${trail.slug}` });
 
   // The answers to "Where are you going?", closest planned ride first. The first is chosen until the rider picks another.
-  type Choice = { key: string; title: string; sub?: string; route?: TripRoute; word: string; chip?: { status: Status; label: string }; onNavigate?: () => void; onStart: () => void };
+  type Choice = { key: string; title: string; sub?: string; trail?: DayTrail; word: string; chip?: { status: Status; label: string }; onNavigate?: () => void; onStart: () => void };
   const picked = useRideDraft((s) => s.picked);
   const setPicked = useRideDraft((s) => s.setPicked);
   const choices: Choice[] = [
     ...slots.map((s): Choice => {
       const first = s.dayIndex === 0 && !s.trip.startedAt;
-      const route = s.trip.days?.[s.dayIndex]?.route;
-      return { key: `${s.trip.id}:${s.dayIndex}`, title: s.trip.name, sub: slotTimeText(s.sinceMin, s.trip.startTime ?? 0), route, word: first ? 'Start trip' : `Record day ${s.dayIndex + 1}`, chip: route?.kind === 'trail' ? { status: route.status, label: route.statusLabel } : undefined,
+      const dayOf = dayTrail(s.trip.days?.[s.dayIndex]);
+      const when = slotTimeText(s.sinceMin, s.trip.startTime ?? 0);
+      return { key: `${s.trip.id}:${s.dayIndex}`, title: s.trip.name, sub: [dayTitle(s.trip.days?.[s.dayIndex]), when].filter(Boolean).join(' · '), trail: dayOf, word: first ? 'Start trip' : `Record day ${s.dayIndex + 1}`, chip: dayOf ? { status: dayOf.status, label: dayOf.statusLabel } : undefined,
         onNavigate: () => chooseDayRoute(s.trip.id, s.date), onStart: () => (first ? startTrip(s.trip.id, router) : startTodaysRide(s.trip.id, router)) };
     }),
-    ...(loneTrail ? [{ key: 'trail', title: loneTrail.name, sub: 'Your next ride', route: { kind: 'trail', slug: loneTrail.slug, name: loneTrail.name, status: loneTrail.status, statusLabel: loneTrail.statusLabel } as TripRoute, word: 'Start ride', chip: { status: loneTrail.status, label: loneTrail.statusLabel }, onStart: () => void start() }] : []),
-    ...(myRoute && !slots.length ? [{ key: 'mine', title: myRoute.name, sub: 'A route you made', word: 'Start ride', onStart: () => void start() }] : []),
+    ...(loneTrail ? [{ key: 'trail', title: loneTrail.name, sub: 'Your next ride', trail: loneTrail, word: 'Start ride', chip: { status: loneTrail.status, label: loneTrail.statusLabel }, onStart: () => { rideLoneTrail(loneTrail); void start(); } }] : []),
+    ...(gpxTrack ? [{ key: 'track', title: gpxTrack.name, sub: 'Imported track, for this ride only', word: 'Start ride', onStart: () => { useGuideTarget.getState().clear(); useLegs.getState().start({ adhoc: [gpxTrack] }); void start(); } }] : []),
     // A place of their own: the road to it, and how long it takes, show on the map before the ride starts.
-    ...(source === 'gps' ? [{ key: 'place', title: 'Set a destination', sub: dest ? dest.name : 'Pick a place and see the road, and how long it takes.', word: dest ? 'Start ride' : 'Choose a place first', onStart: () => { if (dest) void start(); } }] : []),
-    { key: 'free', title: 'Roam free', sub: 'Nowhere to be. Ride wherever the road pulls you.', word: 'Start ride', onStart: () => { useMyRoutes.getState().follow(undefined); useTrailStore.getState().cancelPlan(); useGuideTarget.getState().clear(); void start(); } },
+    ...(source === 'gps' ? [{ key: 'place', title: 'Set a destination', sub: dest ? dest.name : 'Pick a place and see the road, and how long it takes.', word: dest ? 'Start ride' : 'Choose a place first', onStart: () => { if (dest) { useLegs.getState().clear(); void start(); } } }] : []),
+    // A trip day chosen for a start that never recorded must not follow another kind of ride, so those choices drop it.
+    { key: 'free', title: 'Roam free', sub: 'Nowhere to be. Ride wherever the road pulls you.', word: 'Start ride', onStart: () => { useTrailStore.getState().cancelPlan(); useGuideTarget.getState().clear(); useLegs.getState().clear(); void start(); } },
   ];
   // Planned rides first; with none, roaming is the quick answer and the rider opens "Set a destination" when they want one.
   // One greeting for the moment, from the day, the hour and the rider's usual times. It always fits on two lines.
   const [clockNow] = useState(Date.now);
-  const title = rideTitle({ now: new Date(clockNow), habits: useMemo(() => findHabits(rides, clockNow), [rides, clockNow]), rides: rides.length, planned: slots.length > 0 || !!loneTrail || !!myRoute });
+  const title = rideTitle({ now: new Date(clockNow), habits: useMemo(() => findHabits(rides, clockNow), [rides, clockNow]), rides: rides.length, planned: slots.length > 0 || !!loneTrail });
   const chosen = choices.find((c) => c.key === picked) ?? choices.find((c) => c.key !== 'place')!;
   // The road to a place shows on the map for a place chosen to ride to, and in Group mode for the group's.
   const showDest = groupMode ? !!mapDest : !!dest && chosen.key === 'place';
@@ -185,10 +199,10 @@ export default function RideReady() {
     // false means an unfinished ride is still on disk: go home, where it is offered for saving or discarding.
     if (!running && source === 'sim' && simGroup) await prepareSim();
     if (!running && source === 'sim' && simGroup) useCompanion.getState().setGroup({ id: SIM_GROUP_ID, code: 'SIMGRP', name: 'Simulated group ride', role: 'leader' });
-    // A place chosen here is what the ride guides to, whether it is starting now or is already recording. A route or trail still in hand
+    // A place chosen here is what the ride guides to, whether it is starting now or is already recording. A trail still in hand
     // would take the screen's guidance over, so the place replaces it (as "Roam free" clears it).
     const toPlace = !groupMode && chosen.key === 'place' && !!dest;
-    if (toPlace) { useMyRoutes.getState().follow(undefined); useTrailStore.getState().cancelPlan(); useGuideTarget.getState().set(dest); }
+    if (toPlace) { useTrailStore.getState().cancelPlan(); useGuideTarget.getState().set(dest); }
     const ok = running || (await useRecorder.getState().start(source));
     if (ok && !running) track('ride_started', { source });
     // The place chosen here is the ride's own now; the next visit to this page starts clean.
@@ -196,7 +210,10 @@ export default function RideReady() {
     router.replace(ok ? '/ride/live' : '/');
   };
   // Before the system asks for Always location, say why: without it, recording stops when the phone locks.
-  const start = async () => { if (!running && source === 'gps' && (await needsAlwaysExplainer())) setExplain(true); else await begin(); };
+  const askLocation = async () => { if (!running && source === 'gps' && (await needsAlwaysExplainer())) setExplain(true); else await begin(); };
+  // Before the first ride, the motion permission is explained once; whatever the answer, the start carries on.
+  const start = async () => { if (!running && source === 'gps' && (await motionAskDue())) setAskMotion(true); else await askLocation(); };
+  const answerMotion = async (ask: boolean) => { setAskMotion(false); useMotionAsk.getState().markAsked(); if (ask) await requestActivityPermission(); await askLocation(); };
   // Always location is asked for; where the system will not ask again the rider goes to Settings, and presses Start when back.
   const allow = async () => { setExplain(false); const before = await rideLocationAccess(); const now = await requestRideLocationAccess(); if (needsSettings(before, now, Platform.OS)) { await Linking.openSettings(); return; } await begin(); };
   // Start trip and Record day open this screen already decided: recording starts at once (the Always-location question still comes first).
@@ -208,16 +225,22 @@ export default function RideReady() {
   const signIn = () => { setSignInProblem(undefined); startSignIn('/ride').catch((e: Error) => setSignInProblem(e.message)); };
 
   return (
-    <Screen footer={running ? <Button big variant="accent" label="Back to your ride" onPress={() => void start()} /> : <StartBar route={groupMode ? undefined : chosen.route} label={groupMode ? (group ? 'Start ride' : session.token ? 'Start group' : 'Sign in to start') : chosen.word} onNavigate={chosen.onNavigate} onStart={groupMode ? (group ? freeChoice.onStart : session.token ? () => void session.start(dest) : signIn) : chosen.onStart} />} overlay={<>
+    <Screen footer={running ? <Button big variant="accent" label="Back to your ride" onPress={() => void start()} /> : <StartBar trail={groupMode ? undefined : chosen.trail} label={groupMode ? (group ? 'Start ride' : session.token ? 'Start group' : 'Sign in to start') : chosen.word} onNavigate={chosen.onNavigate} onStart={groupMode ? (group ? freeChoice.onStart : session.token ? () => void session.start(dest) : signIn) : chosen.onStart} />} overlay={<>
+      <Sheet open={askMotion} title="Know when you have stopped" onClose={() => { setAskMotion(false); useMotionAsk.getState().markAsked(); }}>
+        <Text variant="label" tone="muted">Motion & Fitness lets Myto tell a red light from riding, so notes and search open sooner when you stop. It stays on this phone.</Text>
+        <Button label="Continue" onPress={() => void answerMotion(true)} />
+        <Button variant="soft" label="Not now" onPress={() => void answerMotion(false)} />
+      </Sheet>
       <Sheet open={explain} title="Keep recording when your phone is locked" onClose={() => setExplain(false)}>
         <Text variant="label" tone="muted">{Platform.OS === 'android' ? 'Settings opens next. Tap Permissions, then Location, then choose Allow all the time, and come back to press Start.' : 'Choose Always Allow on the next screen.'} Without it, your ride stops recording whenever the screen locks or another app, like Google Maps, is in front.</Text>
         <Button label="Allow always" onPress={() => void allow()} />
         <Button variant="soft" label="Not now" onPress={() => { setExplain(false); void begin(); }} />
       </Sheet>
       <CheckinSheet open={checkinOpen} onClose={() => setCheckinOpen(false)} />
+      <RouteSheet open={routeOpen} onClose={() => setRouteOpen(false)} onTrails={() => router.push('/trails')} following={!!routeName || (running && !!lineShown)} />
       <GroupSheet open={groupOpen} onClose={() => setGroupOpen(false)} position={here} />
       <GroupIntroSheet open={showHow} onClose={closeHow} onStart={() => setTogether(true)} />
-      <DestinationSheet open={destOpen} onClose={() => setDestOpen(false)} near={here} current={group ? groupDest : dest} onSet={async (p, name) => { if (group) await session.pin(p, name); else setDest({ lat: p.lat, lng: p.lng, name: name ?? 'A spot on the map' }); }} />
+      <DestinationSheet open={destOpen} canType={canSearch} onClose={() => setDestOpen(false)} near={here} current={group ? groupDest : dest} onSet={async (p, name) => { if (group) await session.pin(p, name); else setDest({ lat: p.lat, lng: p.lng, name: name ?? 'A spot on the map' }); }} />
     </>}>
       <BackHeader />
       <PageTitle fit sub={groupMode ? (group ? 'Your group is ready. Start when everyone is in.' : 'Start a group, or join one with a code.') : choices.length === 1 ? 'No plans. Record wherever you go.' : 'Pick a place to ride to, or roam free.'}>{groupMode ? 'Ride together' : title}</PageTitle>
@@ -233,7 +256,7 @@ export default function RideReady() {
           <DestinationOption key={c.key} title={c.title} sub={c.sub} selected={c.key === chosen.key} onSelect={() => setPicked(c.key)}>
             {c.chip ? <View style={{ flexDirection: 'row' }}><StatusChip status={c.chip.status} label={c.chip.label} /></View> : null}
             {c.key === 'place' && c.key === chosen.key ? <Button variant="soft" onCard icon={MapPin} arrow label={dest ? 'Somewhere else?' : 'Where to?'} onPress={() => setDestOpen(true)} /> : null}
-            {c.key === chosen.key && c.route?.kind === 'trail' ? <TrailHint slug={c.route.slug} onNavigate={() => { c.onNavigate?.(); }} /> : null}
+            {c.key === chosen.key && c.trail ? <TrailHint slug={c.trail.slug} onNavigate={() => { c.onNavigate?.(); }} /> : null}
           </DestinationOption>
         ))}
       </View> : null}
@@ -263,7 +286,7 @@ export default function RideReady() {
       </ListCard>
       <SectionTitle>Options</SectionTitle>
       <ListCard>
-        <Row icon={RouteIcon} label="Route" value={myRoute?.name ?? trail?.name ?? 'None'} onPress={() => router.push('/plan')} />
+        <Row icon={RouteIcon} label="Route" value={routeName ?? 'None'} onPress={() => setRouteOpen(true)} />
         <Row icon={Pause} label="Pause when stopped" sub="After 5 minutes still. It carries on when you move." value={autoPause ? 'On' : 'Off'} onPress={() => useCompanion.getState().setAutoPause(!autoPause)} chevron={false} />
         <Row icon={BellRing} label="I haven't arrived" value={checkin ? `Back by ${clockLabel(new Date(checkin.expectedAt).getHours() * 60 + new Date(checkin.expectedAt).getMinutes())}` : 'Off'} onPress={() => setCheckinOpen(true)} />
       </ListCard>

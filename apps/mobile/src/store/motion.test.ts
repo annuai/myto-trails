@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { gpsShowsTravel } from '@/lib/motionFusion';
 import { createMotionStore } from './motionCore';
 
 const T0 = 1_700_000_000_000;
@@ -40,5 +41,26 @@ describe('motion store with shaking and steps', () => {
     const m = createMotionStore((e, after) => seen.push(`${e.k}:${after.state}`));
     m.getState().feed(fix(0));
     expect(seen).toEqual(['gps:stopped_brief']);
+  });
+});
+
+describe('calm invariant', () => {
+  it('never says stopped (off foot) while GPS shows travel, whatever the OS and the shaking say', () => {
+    let seed = 7;
+    const r = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const m = createMotionStore();
+    let lat = 13, kmh = 0, opened = 0;
+    for (let i = 0; i < 3000; i++) {
+      const t = T0 + i * 1000;
+      if (i % 20 === 0) kmh = [0, 0, 3, 6, 11, 30][Math.floor(r() * 6)]!;
+      lat += kmh / 3.6 / 111_320;
+      if (i % 5 === 0) m.getState().feedOs({ t, activity: 'stationary', conf: 1 });
+      m.getState().feedShake(t, r() < 0.5 ? 0.06 : 0, 0);
+      m.getState().feed({ t, lat, lng: 77.6, speed: kmh / 3.6, acc: 5 + r() * 30 });
+      const { stopped, activity, fusion } = m.getState();
+      if (stopped) opened++;
+      if (stopped && activity !== 'on_foot') expect(gpsShowsTravel(fusion, t)).toBe(false);
+    }
+    expect(opened).toBeGreaterThan(0);
   });
 });

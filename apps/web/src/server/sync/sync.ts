@@ -3,6 +3,7 @@ import { SYNC_LIMITS, decideSync, forkId, type SyncKind } from "@moto-trails/dom
 import type { Sql, TransactionSql } from "postgres";
 import { buildObjectKey } from "../storage/keys";
 import type { StorageProvider } from "../storage";
+import { LegacyFrozenError, legacyState } from "./legacy-freeze";
 
 type Db = Sql | TransactionSql;
 
@@ -22,11 +23,15 @@ export type PushResult = {
 export type PulledChange = { kind: SyncKind; id: string; data: Record<string, unknown>; updatedAt: string; deleted: boolean; hasTrack: boolean };
 
 const ms = (d: Date) => d.getTime();
+/** How far before its cursor a pull looks. */
+const OVERLAP_MS = 5000;
 
 /** Applies a phone's queued changes. One transaction, and the rider's rows are locked first, so two pushes cannot both pass the ride limit. */
 export async function pushChanges(sql: Sql, storage: StorageProvider, i: { userId: string; deviceId: string; changes: SyncChange[] }): Promise<PushResult> {
   const result = await sql.begin(async (tx): Promise<PushResult> => {
     await tx`select id from app_user where id = ${i.userId} for update`;
+    // Read under the lock the keyring write also takes, so no plaintext lands after the rider has moved.
+    if ((await legacyState(tx, i.userId)).frozen) throw new LegacyFrozenError();
     await tx`insert into sync_device (user_id, device_id) values (${i.userId}, ${i.deviceId}) on conflict (user_id, device_id) do nothing`;
     const out: PushResult = { accepted: [], conflicts: [], stale: [], overQuota: [] };
     const [{ rides }] = await tx<{ rides: number }[]>`select count(*)::int as rides from sync_record where user_id = ${i.userId} and kind = 'ride' and deleted_at is null`;
@@ -83,9 +88,13 @@ export async function pushChanges(sql: Sql, storage: StorageProvider, i: { userI
 /**
  * Changes from the rider's other phones. The cursor is the server's clock; rows from the 5 seconds before it are sent again
  * because a transaction that started earlier can commit later. Applying a change twice is harmless (same id, same data).
+ * `frozenRead` is the phone moving the rider to encrypted sync: it still reads the plaintext, until that is retired.
  */
-export async function pullChanges(sql: Sql, i: { userId: string; deviceId: string; since: Date | null; kinds: SyncKind[]; limit: number }): Promise<{ changes: PulledChange[]; cursor: string; more: boolean }> {
-  const from = i.since ? new Date(i.since.getTime() - 5000) : new Date(0);
+export async function pullChanges(sql: Sql, i: { userId: string; deviceId: string; since: Date | null; kinds: SyncKind[]; limit: number; frozenRead?: boolean }): Promise<{ changes: PulledChange[]; cursor: string; more: boolean }> {
+  // An empty page and the same cursor: never a delete, so an old app keeps everything it has.
+  const legacy = await legacyState(sql, i.userId);
+  if (legacy.retired || (legacy.frozen && !i.frozenRead)) return { changes: [], cursor: (i.since ?? new Date(0)).toISOString(), more: false };
+  const from = i.since ? new Date(i.since.getTime() - OVERLAP_MS) : new Date(0);
   const rows = await sql<{ kind: SyncKind; id: string; data: Record<string, unknown>; updated_at: Date; synced_at: Date; deleted_at: Date | null; track_key: string | null }[]>`
     select kind, id, data, updated_at, synced_at, deleted_at, track_key from sync_record
     where user_id = ${i.userId} and synced_at > ${from} and origin_device <> ${i.deviceId} and kind = any(${i.kinds})
@@ -98,7 +107,8 @@ export async function pullChanges(sql: Sql, i: { userId: string; deviceId: strin
   return {
     changes: page.map((r) => ({ kind: r.kind, id: r.id, data: r.deleted_at !== null ? {} : r.data, updatedAt: r.updated_at.toISOString(), deleted: r.deleted_at !== null, hasTrack: r.track_key !== null })),
     // With nothing new, hand back the old cursor so an idle phone does not move it forward past a slow commit.
-    cursor: (last ? last.synced_at : (i.since ?? new Date(0))).toISOString(),
+    // Between pages the overlap is added back: otherwise a page's worth of rows written within it is sent again for ever.
+    cursor: (last ? new Date(last.synced_at.getTime() + (more ? OVERLAP_MS : 0)) : (i.since ?? new Date(0))).toISOString(),
     more,
   };
 }
@@ -112,6 +122,7 @@ export async function putTrack(sql: Sql, storage: StorageProvider, i: { userId: 
   const key = buildObjectKey({ kind: "track", ownerId: i.userId, objectId: randomUUID(), ext: "bin" });
   const prev = await sql.begin(async (tx) => {
     await tx`select id from app_user where id = ${i.userId} for update`;
+    if ((await legacyState(tx, i.userId)).frozen) throw new LegacyFrozenError();
     const [row] = await tx<{ track_key: string | null; track_bytes: number }[]>`select track_key, track_bytes from sync_record where user_id = ${i.userId} and kind = 'ride' and id = ${i.rideId} and deleted_at is null`;
     if (!row) return "no_such_ride" as const;
     const [{ total }] = await tx<{ total: number }[]>`select coalesce(sum(track_bytes), 0)::bigint::float8 as total from sync_record where user_id = ${i.userId} and deleted_at is null`;
@@ -129,6 +140,8 @@ export async function putTrack(sql: Sql, storage: StorageProvider, i: { userId: 
 
 /** A ride's stored track, or null when there is none. */
 export async function getTrack(sql: Db, storage: StorageProvider, i: { userId: string; rideId: string }): Promise<Uint8Array | null> {
+  // Retired plaintext is as good as deleted; before that, a phone part-way through moving may still read it.
+  if ((await legacyState(sql, i.userId)).retired) return null;
   const [row] = await sql<{ track_key: string | null }[]>`select track_key from sync_record where user_id = ${i.userId} and kind = 'ride' and id = ${i.rideId} and deleted_at is null`;
   return row?.track_key ? storage.get("originals", row.track_key) : null;
 }
@@ -139,7 +152,8 @@ export type SyncUsage = { rides: number; trackBytes: number; maxRides: number; m
 export async function getUsage(sql: Db, userId: string): Promise<SyncUsage> {
   const [r] = await sql<{ rides: number; bytes: number }[]>`
     select count(*) filter (where kind = 'ride' and deleted_at is null)::int as rides, coalesce(sum(track_bytes) filter (where deleted_at is null), 0)::bigint::float8 as bytes
-    from sync_record where user_id = ${userId}`;
+    from sync_record where user_id = ${userId}
+      and not exists (select 1 from sync_account a where a.user_id = ${userId} and a.legacy_retired_at is not null)`;
   return { rides: r?.rides ?? 0, trackBytes: Number(r?.bytes ?? 0), maxRides: SYNC_LIMITS.maxRides, maxTrackBytes: SYNC_LIMITS.maxTrackTotalBytes };
 }
 

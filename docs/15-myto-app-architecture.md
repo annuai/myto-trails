@@ -14,7 +14,7 @@ A rider's day has five phases. The app has one tab for each, so nothing needs a 
 |---|---|---|
 | **Trails** | Find and keep trails | Search, near me, saved, offline packs (map + route + access status), conditions, send to navigation |
 | **Plan** | Get ready | Checklists and to-dos, packing lists, trip plans, service and document reminders |
-| **Ride** | Be on the ride | Record, navigate the saved route, hydration and break reminders, voice notes, waypoints, SOS |
+| **Ride** | Be on the ride | Record, navigate a trail, hydration and break reminders, voice notes, waypoints, SOS |
 | **Club** | Ride with people | Clubs, ride plans, Going/Maybe, group packing list, optional live location for one ride |
 | **Me** | Keep a record | Ride log and stats, notes and recordings, garage (bikes, service history), account, privacy, devices |
 
@@ -107,7 +107,7 @@ The app is a shell with **modules**, one per tab. A module owns its screens, its
 ### 4.4 Authentication
 
 - The website signs in by email link. The app reuses it: the rider enters their email, the link opens the app (universal link), and the app exchanges it for a **device token** with scopes. The existing token system (hashed, scoped, revocable, listed at *Account → Connected devices*) already does the server side.
-- Tokens live in the phone's secure storage (Keychain / Keystore), readable after the first unlock on iPhone because the ride-recording task wakes the app with the phone locked (`apps/mobile/src/store/authStorage.ts`). Optional app lock with fingerprint or face.
+- Tokens live in the phone's secure storage (Keychain / Keystore), readable after the first unlock on iPhone because the ride-recording task wakes the app with the phone locked (`apps/mobile/src/store/authStorage.ts`). Every token read goes through it (OpenStreetMap too): one that cannot be read on a locked phone is not a sign-out. Optional app lock with fingerprint or face.
 - The app shows the same 18+ and licence declaration as the website before any community feature.
 - Shared sign-in with the Myto shop at `myto-moto.com`: see §4.5 (recommended: one identity, each backend checks the token locally).
 
@@ -209,8 +209,9 @@ Doc 14 §5 already specifies the behaviour. The architecture adds:
 
 - **Android:** a foreground service with a persistent notification; battery-optimisation guidance per manufacturer (Xiaomi, Oppo, Vivo, Samsung and OnePlus kill background work most). Points are **written to the local database every few seconds**, so a crash or a killed app loses seconds, not the ride. On restart the app offers to resume.
 - **iOS:** "Always" location with the background mode; a visible blue bar is normal.
+- **Activity recognition:** the local module `apps/mobile/modules/ride-activity` (`CMMotionActivity`; Play services on Android) feeds [stop detection](superpowers/specs/2026-10-29-motion-detection-design.md); optional, so the app works the same without it. On Android it also reads and watches the phone's auto-rotate setting for the live ride screen's rotation ([doc 16](16-myto-app-ui.md)).
 - **Quality:** accuracy filter, smoothing, auto-pause, barometer elevation, battery-aware sampling, a battery estimate for the ride.
-- **Navigation:** follow a saved route on an offline map with a "back on route" cue, plus spoken turn-by-turn on roads (`lib/routing`, `lib/reroute`, `lib/voiceCue`; offline inside a downloaded region, see [ADR 0010](adr/0010-ride-engine-trail-guide-and-fuel-estimate.md)). Handing off to Google Maps stays supported.
+- **Navigation:** follow a trail on an offline map with a "back on route" cue, plus spoken turn-by-turn on roads (`lib/routing`, `lib/reroute`, `lib/voiceCue`; offline inside a downloaded region, see [ADR 0010](adr/0010-ride-engine-trail-guide-and-fuel-estimate.md)). Handing off to Google Maps stays supported.
 - **Maps:** MapLibre Native with **vector tiles we host** (OpenStreetMap-derived, in one file per region on R2, built by an open-source tile builder). Offline packs download per region. R2 has no download fees, which is why it fits. Licence terms and attribution for OpenStreetMap data must be shown (open: confirm exact wording before launch).
 - **Place search:** downloaded regions first, then Photon (OpenStreetMap, keyless). Search is nearby by default (`placeScope`: 500 km around the map or last stop being planned, else the phone, else Home), so a French town never outranks an Indian one; it widens by itself when nothing is nearby, and a "Search everywhere" row lets the rider ask for the world. Far results say how far they are. Coordinates pasted from Google Maps (decimal, degrees-minutes-seconds, or a full maps link; `parseCoordinates`) skip the search and offer "Navigate to coordinates"; short maps.app.goo.gl links hold none and are not read. Google's place data is not used: its terms bar storing it or pairing it with our router.
 - **Privacy:** raw tracks are private; trim handles remove the start and end before anything is shared or submitted (the same rule as the web GPX trim).

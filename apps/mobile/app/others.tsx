@@ -1,10 +1,11 @@
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Bug, ChartColumn, Contrast, Gauge, Map as MapIcon, MapPinned, MessagesSquare, Route, Sparkles, Vibrate } from 'lucide-react-native';
+import { Activity, Bug, ChartColumn, Contrast, Gauge, Map as MapIcon, MapPinned, MessagesSquare, Route, Sparkles, Vibrate } from 'lucide-react-native';
 import { DISCORD_URL } from '@moto-trails/domain';
 import { setUsageStats } from '@/lib/analytics';
 import { useAppearance } from '@/store/appearance';
 import { useOsm } from '@/store/osm';
+import { useActivityPermission } from '@/lib/useActivityPermission';
 import { BackHeader, PageTitle } from '@/ui/Header';
 import { ListCard, Row } from '@/ui/ListCard';
 import { Screen } from '@/ui/Screen';
@@ -19,6 +20,7 @@ export default function Others() {
   const usageStats = useAppearance((s) => s.usageStats);
   const osmOn = useOsm((s) => s.asked && s.enabled);
   const set = useAppearance.getState();
+  const motion = useActivityPermission();
   return (
     <Screen>
       <BackHeader title="You" />
@@ -28,6 +30,9 @@ export default function Others() {
         {haptics ? <Row icon={Gauge} label="Speed ticks" sub="A soft tick each time your speed passes a multiple of 10, and as numbers roll" value={speedTicks ? 'On' : 'Off'} onPress={() => set.setSpeedTicks(!speedTicks)} /> : null}
         <Row icon={Contrast} label="Inverted colours" sub="Light riding screen, dark everywhere else" value={inverted ? 'On' : 'Off'} onPress={() => set.setInverted(!inverted)} />
         <Row icon={Sparkles} label="Motion preview" sub="Replay the new animations and feel each haptic" onPress={() => router.push('/dev/motion')} />
+        {motion === 'unsupported' ? null : <Row icon={Activity} label={Platform.OS === 'android' ? 'Physical activity' : 'Motion & Fitness'}
+          sub={motion === 'denied' ? 'Off. Turn it on in Settings so notes and search open sooner when you stop' : motion === 'granted' ? 'Tells a red light from riding. It stays on this phone' : 'Asked before your next ride'}
+          value={motion === 'granted' ? 'On' : 'Off'} onPress={motion === 'denied' ? () => void Linking.openSettings() : undefined} />}
         <Row icon={Route} label="Routes" sub="Spoken directions, and roads to avoid or prefer" onPress={() => router.push('/routing')} />
         <Row icon={MapPinned} label="Offline maps" sub="Keep a region's map, place search and directions on your phone" onPress={() => router.push('/offline-maps')} />
         <Row icon={MapIcon} label="Improve the map" sub="Share rides with OpenStreetMap" value={osmOn ? 'On' : 'Off'} onPress={() => router.push('/osm')} />

@@ -167,7 +167,11 @@ export function mergeSnapshots(local: Snapshot, incoming: Snapshot): Snapshot {
     licence: newer(local.licence, incoming.licence), vehicle: newer(local.vehicle, incoming.vehicle),
     medical: newer(local.medical, incoming.medical) ?? local.medical,
     contacts: fixed,
-    photos: [...new Map([...local.photos, ...incoming.photos].map((p) => [p.id, p])).values()],
+    // The phone's cloud file name is kept: a backup made before the upload does not know it.
+    photos: [...new Map([...local.photos, ...incoming.photos].map((p) => [p.id, p])).values()].map((p) => {
+      const mediaBlob = p.mediaBlob ?? local.photos.find((x) => x.id === p.id)?.mediaBlob;
+      return mediaBlob ? { ...p, mediaBlob } : p;
+    }),
     todos: mergeById(local.todos, incoming.todos), rides: mergeById(local.rides, incoming.rides),
     // an entry with the same id is the same entry: the phone's copy stays
     journal: [...new Map([...incoming.journal, ...local.journal].map((e) => [e.id, e])).values()],

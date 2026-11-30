@@ -1,10 +1,11 @@
 import { create } from 'zustand';
-import { haversine, type LatLng } from '@/lib/geo';
+import type { LatLng } from '@/lib/geo';
 import { uid } from '@/lib/id';
-import { fixSpeedKmh } from '@/lib/liveSpeed';
+import { keepsPoint, measureFix } from '@/lib/liveSpeed';
 import { medianOf, TOP_SPEED_WINDOW } from '@/lib/topSpeed';
 import type { Journal } from '@/lib/journal';
-import { BRIDGE_MAX_M, breaksOf, cleanTrack, driftRadius, splitSegments, trackStats } from '@/lib/track';
+import type { LegWaypoint } from '@/lib/legs';
+import { BRIDGE_MAX_M, breaksOf, cleanTrack, splitSegments, trackStats } from '@/lib/track';
 import { WAYPOINT_LABEL, type WaypointKind } from '@/lib/waypointKinds';
 import { GAP_MIN_MS, lastFixAt } from '@/lib/resumeRide';
 import type { Waypoint } from './rides';
@@ -12,7 +13,6 @@ import type { Waypoint } from './rides';
 // The live track and distance leave out the same fixes the saved ride will (poor accuracy, impossible jumps, jitter);
 // the journal keeps all of them.
 const MAX_ACCURACY_M = 100;
-const MAX_KMH = 250;
 
 type Recoverable = { startedAt: number; points: number };
 
@@ -63,6 +63,8 @@ type State = {
   start: (source: 'gps' | 'sim') => Promise<boolean>;
   ingest: (p: LatLng) => Promise<void>;
   addWaypoint: () => Promise<void>;
+  /** Records what happened to a trip day's place (lib/legs). Only while a ride is running; shown in `waypoints` at once. */
+  addLegWaypoint: (w: LegWaypoint) => Promise<void>;
   /** The rider says what the waypoint they just dropped marks (fuel, water, food, hazard). */
   retypeLastWaypoint: (kind: WaypointKind) => Promise<void>;
   addNote: () => void;
@@ -115,19 +117,15 @@ export function createRecorder(journal: Journal, hooks: { stopBackground?: () =>
       if (get().status !== 'running') return queue as Promise<void>;
       const { points, meters, maxKmh } = get();
       const last = points[points.length - 1];
-      const step = last ? haversine(last, p) : 0;
-      const dt = last && last.t != null && p.t != null ? (p.t - last.t) / 1000 : 0;
-      // A step inside the jitter radius is not travel: a parked phone wandering 5 m a second must not read as moving.
-      const inside = !!last && step < driftRadius(p.acc);
-      const derived = dt > 0 ? (step / dt) * 3.6 : 0;
-      const kmh = fixSpeedKmh({ stepM: step, dtSec: dt, inside, reportedMps: p.speed });
+      const measured = measureFix(last, p);
+      const { stepM: step, kmh } = measured;
       const poor = p.acc != null && p.acc > MAX_ACCURACY_M;
       // A fix too poor to draw says nothing about whether the rider is moving, so it leaves that as it was.
       set(poor ? { lastFixAt: Date.now(), fixPoor: true } : { lastFixAt: Date.now(), fixPoor: false, moving: kmh >= 3.6, speedKmh: kmh });
       if (poor) return queue as Promise<void>;
       if (!last) { set({ points: [p] }); return queue as Promise<void>; }
       if (get().skipStep) { set({ points: [...points, p], pauseBreaks: [...get().pauseBreaks, points.length], skipStep: false, meters: meters + (step <= BRIDGE_MAX_M ? step : 0) }); return queue as Promise<void>; }
-      if (derived > MAX_KMH || inside) return queue as Promise<void>;
+      if (!keepsPoint(last, p, measured)) return queue as Promise<void>;
       recent = [...recent, kmh].slice(-TOP_SPEED_WINDOW);
       set({ points: [...points, p], meters: meters + step, maxKmh: recent.length >= 3 ? Math.max(maxKmh, medianOf(recent)) : maxKmh });
       return queue as Promise<void>;
@@ -135,12 +133,23 @@ export function createRecorder(journal: Journal, hooks: { stopBackground?: () =>
     addWaypoint: async () => {
       const { points, waypoints } = get(); const last = points[points.length - 1];
       if (!last) return;
-      const w = { name: `Waypoint ${waypoints.length + 1}`, lat: last.lat, lng: last.lng };
+      // Leg records are not the rider's waypoints, so they are not counted in the name.
+      const w = { name: `Waypoint ${waypoints.filter((x) => !x.stopId).length + 1}`, lat: last.lat, lng: last.lng };
       set({ waypoints: [...waypoints, w] });
       try { await journal.appendWaypoint(w); } catch { set({ error: 'Could not save this waypoint to the phone. Free up storage.' }); }
     },
+    addLegWaypoint: (w) => {
+      if (get().status !== 'running') return Promise.resolve();
+      set({ waypoints: [...get().waypoints, w] });
+      // Queued with the fixes, so finishing the ride waits for it and it keeps its order.
+      queue = queue.then(() => journal.appendWaypoint(w)).catch(() => set({ error: 'Could not save this waypoint to the phone. Free up storage.' }));
+      return queue as Promise<void>;
+    },
     retypeLastWaypoint: async (kind) => {
-      const { waypoints } = get(); const index = waypoints.length - 1;
+      const { waypoints } = get();
+      // The rider's own last waypoint: a leg record may have landed after it while they were still choosing the kind.
+      let index = waypoints.length - 1;
+      while (index >= 0 && waypoints[index]!.stopId) index--;
       if (index < 0) return;
       const name = `${WAYPOINT_LABEL[kind]} ${waypoints.filter((w) => w.kind === kind).length + 1}`;
       set({ waypoints: waypoints.map((w, i) => (i === index ? { ...w, kind, name } : w)) });

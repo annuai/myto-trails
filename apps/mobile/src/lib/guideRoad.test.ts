@@ -12,6 +12,13 @@ describe('roadToward', () => {
     expect(roadToward({ ...base, trail: true, toStart: true, start, target })).toBe(target);
     expect(roadToward({ ...base, trail: true, rejoin, target })).toBe(target);
   });
+  it('goes to the leg place after a place the rider chose, and before the group\'s', () => {
+    const leg = { lat: 6, lng: 6 };
+    expect(roadToward({ ...base, leg, regroup })).toBe(leg);
+    expect(roadToward({ ...base, leg, target, regroup })).toBe(target);
+    expect(roadToward({ ...base, leg, rescue })).toBe(rescue);
+    expect(roadToward({ ...base, sim: true, leg })).toBeUndefined();
+  });
   it('follows the trail when no place is chosen: the start first, then the way back on', () => {
     expect(roadToward({ ...base, trail: true, toStart: true, start, regroup })).toBe(start);
     expect(roadToward({ ...base, trail: true, rejoin, regroup })).toBe(rejoin);

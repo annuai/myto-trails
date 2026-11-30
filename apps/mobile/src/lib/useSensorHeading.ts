@@ -3,6 +3,7 @@ import { AppState, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import { Accelerometer, Magnetometer } from 'expo-sensors';
 import { easeAngle, sensorHeading, type Vec3 } from './compass';
+import { ACCEL_RATE_MS } from './shakeSensor';
 
 const RATE_MS = 100;
 /** How much of each new sensor reading is taken in: low, so the needle is steady on a bumpy bike. */
@@ -26,7 +27,8 @@ function steady(emit: (deg: number) => void): (deg: number) => void {
 function startRawSensors(onHeading: (deg: number) => void): () => void {
   let accel: Vec3 | undefined, mag: Vec3 | undefined;
   const out = steady(onHeading);
-  Accelerometer.setUpdateInterval(RATE_MS);
+  // The accelerometer's rate is shared with crash detection, so it is set only to that rate.
+  Accelerometer.setUpdateInterval(ACCEL_RATE_MS);
   Magnetometer.setUpdateInterval(RATE_MS);
   const a = Accelerometer.addListener((v) => { accel = mix(accel, v); });
   const m = Magnetometer.addListener((v) => {

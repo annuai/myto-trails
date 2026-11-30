@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Share, View } from 'react-native';
-import { Camera, Image as ImageIcon, ImagePlus, Layers, Link2, Send } from 'lucide-react-native';
-import { createSharedRoute } from '@/api/sharedRoutes';
+import { View } from 'react-native';
+import { Camera, Image as ImageIcon, ImagePlus, Layers, Send } from 'lucide-react-native';
 import { CameraCapture } from '@/features/camera/CameraCapture';
 import { bakeFilm, uprightPhoto } from '@/lib/film/skiaFilm';
 import type { FilmLook } from '@/lib/filmLook';
@@ -11,14 +10,12 @@ import { currentPlacement, overlayBox, placementAfterFormatChange, type PhotoLay
 import { pickCardPhoto, type PickedPhoto } from '@/lib/pickPhoto';
 import { forSharing } from '@/lib/privacy';
 import { trimNearPlaces } from '@/lib/geo';
+import { isLegMarker } from '@/lib/legs';
 import { useSavedPlaces } from '@/lib/savedPlaces';
 import { buildRideCard, CARD_SIZE, MAX_CARD_STATS, type CardFormat, type CardStat } from '@/lib/rideCard';
-import { buildSharedRoute } from '@/lib/shareRoute';
 import { captureCard, shareCard } from '@/lib/shareCard';
 import { shareToStories, storiesAvailable } from '@/lib/shareToStories';
 import { elevationProfile } from '@/lib/elevation';
-import { useAction } from '@/lib/useAction';
-import { useAuth } from '@/store/auth';
 import { useCompanion } from '@/store/companion';
 import type { Ride } from '@/store/rides';
 import { Button } from '@/ui/Button';
@@ -38,15 +35,13 @@ const PREVIEW_W = 220;
 type Mode = 'card' | 'photo';
 
 /**
- * Share a ride as a picture (Instagram, WhatsApp, anything on the share sheet) or as a route link. The picture and the link both
- * leave out the first and last 300 m, and any start or end within 500 m of Home or Work, so neither is ever shown. The picture is
- * made on the phone and not uploaded.
+ * Share a ride as a picture (Instagram, WhatsApp, anything on the share sheet). The picture leaves out the first and last 300 m,
+ * and any start or end within 500 m of Home or Work, so neither is ever shown. It is made on the phone and not uploaded.
  *
  * Photo mode lays the same trimmed route and stats (the same card model) over the rider's own photo, without map tiles, or saves
  * that overlay alone on a transparent background. The photo and where the overlay sits are kept only while the sheet is open.
  */
 export function ShareRideSheet({ ride, open, onClose }: { ride: Ride; open: boolean; onClose: () => void }) {
-  const token = useAuth((s) => s.token);
   const card = useCompanion((s) => s.card);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [mode, setMode] = useState<Mode>('card');
@@ -72,11 +67,10 @@ export function ShareRideSheet({ ride, open, onClose }: { ride: Ride; open: bool
   const fullRef = useRef<ComponentRef<typeof View>>(null);
   const photoRef = useRef<ComponentRef<typeof View>>(null);
   const overlayRef = useRef<ComponentRef<typeof View>>(null);
-  const { busy, problem, run } = useAction();
   const [message, setMessage] = useState<string>();
   const gain = useMemo(() => elevationProfile(ride.points)?.gainM, [ride.points]);
   const model = useMemo(
-    () => buildRideCard({ name: ride.name, startedAt: ride.startedAt, distanceKm: ride.distanceKm, durationSec: ride.durationSec, maxKmh: ride.maxKmh, waypoints: ride.waypoints.length, points: ride.points, elevationGainM: gain }, { format: card.format, stats: card.stats, hideRoute, fullRoute, places }),
+    () => buildRideCard({ name: ride.name, startedAt: ride.startedAt, distanceKm: ride.distanceKm, durationSec: ride.durationSec, maxKmh: ride.maxKmh, waypoints: ride.waypoints.filter((w) => !isLegMarker(w)).length, points: ride.points, elevationGainM: gain }, { format: card.format, stats: card.stats, hideRoute, fullRoute, places }),
     [ride, card.format, card.stats, hideRoute, fullRoute, gain, places],
   );
   const full = CARD_SIZE[card.format];
@@ -100,7 +94,7 @@ export function ShareRideSheet({ ride, open, onClose }: { ride: Ride; open: bool
   const placed = useMemo(() => currentPlacement(placement, card.layout, box, cardSize), [placement, card.layout, box, cardSize]);
   const photoReady = !!photo && loadedUri === photo.picked.uri;
   const photoFailed = !!photo && failedUri === photo.picked.uri;
-  const redLine = message ?? (mode === 'photo' && photoFailed ? 'That photo could not be opened. Choose another one.' : undefined) ?? problem;
+  const redLine = message ?? (mode === 'photo' && photoFailed ? 'That photo could not be opened. Choose another one.' : undefined);
 
   // Closing the sheet lets the photo go: the app never keeps it. (Set during render, React's pattern for state that follows a prop.)
   const [wasOpen, setWasOpen] = useState(open);
@@ -174,14 +168,6 @@ export function ShareRideSheet({ ride, open, onClose }: { ride: Ride; open: bool
     if (r.ok) { setDragging(false); setPhoto({ picked: r.photo, format }); }
     else if (r.reason !== 'cancelled') setMessage(r.message);
   };
-  const shareLink = async () => {
-    if (!token) return setMessage('Sign in to share a route as a link.');
-    const body = buildSharedRoute({ name: ride.name, points: ride.points, waypoints: ride.waypoints, places });
-    if (!body) return setMessage('This ride is too short to share. The first and last 300 m, and anything within 500 m of Home or Work, are always left out.');
-    setMessage(undefined);
-    const made = await run(() => createSharedRoute(token, body));
-    if (made) await Share.share({ message: `${ride.name} on Myto Moto: ${made.value.url}` }).catch(() => undefined);
-  };
 
   const formatChips = (
     <View style={{ flexDirection: 'row', gap: space[2], justifyContent: 'center' }}>
@@ -204,9 +190,8 @@ export function ShareRideSheet({ ride, open, onClose }: { ride: Ride; open: bool
       {shortCaption}
       {formatChips}
       {statChips}
-      <Button icon={ImageIcon} label={mapReady ? 'Share picture' : 'Preparing the map…'} disabled={busy || !mapReady} onPress={() => void sharePicture()} />
-      {storiesAvailable() ? <Button variant="soft" icon={Send} label="Share to Instagram Stories" disabled={busy || capturing || !mapReady} onPress={() => void toStories()} /> : null}
-      <Button variant="soft" icon={Link2} label="Share route as a link" disabled={busy} onPress={() => void shareLink()} />
+      <Button icon={ImageIcon} label={mapReady ? 'Share picture' : 'Preparing the map…'} disabled={!mapReady} onPress={() => void sharePicture()} />
+      {storiesAvailable() ? <Button variant="soft" icon={Send} label="Share to Instagram Stories" disabled={capturing || !mapReady} onPress={() => void toStories()} /> : null}
     </>
   );
   const photoMode = photo ? (
@@ -247,7 +232,7 @@ export function ShareRideSheet({ ride, open, onClose }: { ride: Ride; open: bool
       </View>
       {mode === 'card' ? cardMode : photoMode}
       {mode === 'photo' ? <Text variant="caption" tone="muted">Your photo stays on your phone.</Text> : null}
-      <Text variant="caption" tone="muted">The first and last 300 m, and the part near Home or Work, are left out of the picture and the link.</Text>
+      <Text variant="caption" tone="muted">The first and last 300 m, and the part near Home or Work, are left out of the picture.</Text>
       {redLine ? <Text variant="label" tone="stop">{redLine}</Text> : null}
       {/* The picture that is saved is drawn at its full size, off screen, so it is sharp whatever the preview's size. */}
       {mode === 'card' ? (

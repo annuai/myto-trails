@@ -23,7 +23,10 @@ export async function shareQueued(): Promise<void> {
   if (sending || !osmConfigured() || !sharingOn(useOsm.getState())) return;
   sending = true;
   try {
-    if (!useOsm.getState().connected || !(await hasOsmToken())) { useOsm.getState().setConnected(false); return; }
+    const signedIn = useOsm.getState().connected && (await hasOsmToken());
+    // Unreadable (phone locked) is not signed out: marking it so would make the rider sign in again. The queue waits for the next try.
+    if (signedIn === undefined) return;
+    if (!signedIn) { useOsm.getState().setConnected(false); return; }
     for (const id of [...useOsm.getState().pending]) {
       const ride = useRides.getState().rides.find((r) => r.id === id);
       const trace = ride ? traceFor(ride, savedPlaces()) : undefined;

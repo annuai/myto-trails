@@ -1,0 +1,10 @@
+# The site builds from apps/web and the packages it imports. Everything else here is
+# large and never needed there, and a CLI deploy uploads every file git does not ignore
+# (without this, a deploy from the repo root tried to send ~5.8 GB).
+apps/mobile
+tooling/offline-regions
+video
+docs
+*.apk
+.pgdata
+.claude

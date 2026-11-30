@@ -1,4 +1,5 @@
-// Journal photos and voice notes never leave the phone: this folder must not import anything from src/api (journalMedia.test.ts enforces it).
+// This folder sends nothing: it must not import anything from src/api (journalMedia.test.ts enforces it). The only way a journal file
+// leaves the phone is encrypted, through photo sync (lib/sync/media), which the rider switches on.
 import { Directory, File, Paths } from 'expo-file-system';
 import { SaveFormat, manipulateAsync } from 'expo-image-manipulator';
 import { uid } from '../id';

@@ -2,6 +2,8 @@ import type { Sql, TransactionSql } from "postgres";
 import { publicVariantKeys } from "../account/delete";
 import { photoCopyKeys } from "../community/photo-shared";
 import type { StorageBucket, StorageProvider } from "../storage";
+import { emptyTrash, trashObjects } from "../sync/trash";
+import { SYNC_V2_LIMITS } from "@moto-trails/domain";
 
 type Db = Sql | TransactionSql;
 
@@ -79,6 +81,59 @@ const rules: Rule[] = [
     run: async (db, now, doomed) => {
       const rows = await db`delete from sync_record where deleted_at < ${ago(now, RETENTION_DAYS.syncTombstone)} returning track_key`;
       for (const r of rows) if (r.track_key) doomed.push({ bucket: "originals", key: r.track_key as string });
+      return rows.length;
+    },
+  },
+  {
+    // Encrypted sync's recycle bin. `purged_seq` tells a phone that slept past this that it must resync, so the two change together.
+    name: "syncV2Tombstones",
+    run: async (db, now) => {
+      const before = ago(now, SYNC_V2_LIMITS.tombstoneDays);
+      // The account lock stops a push from restoring a record between the choosing and the deleting.
+      await db`select user_id from sync_account where user_id in (select user_id from sync_item where deleted_at < ${before}) order by user_id for update`;
+      const [r] = await db<{ n: number }[]>`
+        with gone as (
+          delete from sync_item i where i.deleted_at < ${before}
+            -- Kept while plaintext still waits to be retired: the retire counts these deletes, and without them it would be refused for good.
+            and not exists (
+              select 1 from sync_account w join sync_record p on p.user_id = w.user_id and p.deleted_at is null
+              where w.user_id = i.user_id and w.legacy_retired_at is null)
+          returning i.user_id, i.seq),
+        marked as (
+          update sync_account a set purged_seq = greatest(a.purged_seq, g.seq)
+          from (select user_id, max(seq) as seq from gone group by user_id) g where a.user_id = g.user_id)
+        select count(*)::int as n from gone`;
+      return r!.n;
+    },
+  },
+  {
+    // After the tombstones: a file goes when it is a day old and was never committed, or no record (deleted ones included) names it.
+    name: "syncV2Files",
+    run: async (db, now) => {
+      const before = new Date(now.getTime() - SYNC_V2_LIMITS.orphanBlobHours * 3_600_000);
+      // Locked so a push cannot start naming a file while it is being removed.
+      await db`select user_id from sync_account where user_id in (select user_id from sync_blob where created_at < ${before}) order by user_id for update`;
+      const rows = await db<{ object_key: string }[]>`
+        delete from sync_blob b where b.created_at < ${before}
+          and (b.state = 'pending' or not exists (
+            select 1 from sync_item i where i.user_id = b.user_id and i.blob_refs <> '{}' and b.blob_id = any(i.blob_refs)))
+        returning object_key`;
+      await trashObjects(db, rows.map((r) => r.object_key), now);
+      return rows.length;
+    },
+  },
+  {
+    // Plaintext sync data of riders who moved to encrypted sync more than the grace period ago.
+    name: "syncLegacyRetired",
+    run: async (db, now) => {
+      const riders = (await db<{ user_id: string }[]>`
+        select user_id from sync_account
+        where legacy_retired_at < ${ago(now, SYNC_V2_LIMITS.legacyGraceDays)} and key_id is not null
+        order by user_id for update`).map((r) => r.user_id);
+      if (riders.length === 0) return 0;
+      const rows = await db<{ track_key: string | null }[]>`delete from sync_record where user_id = any(${riders}::uuid[]) returning track_key`;
+      await db`delete from sync_device where user_id = any(${riders}::uuid[])`;
+      await trashObjects(db, rows.flatMap((r) => (r.track_key ? [r.track_key] : [])), now);
       return rows.length;
     },
   },
@@ -208,8 +263,18 @@ export async function purgeRetention(sql: Sql, storage: StorageProvider, now: Da
   }
 
   await runAll(sql);
+  // Encrypted sync files are listed in the database, so one that will not go is tried again tomorrow.
+  let syncRemoved = 0;
+  try {
+    const trash = await emptyTrash(sql, storage, now);
+    syncRemoved = trash.removed;
+    if (trash.failed > 0) console.error(`Retention purge: ${trash.failed} synced files could not be removed`);
+  } catch (e) {
+    failed.push("syncTrash");
+    console.error("Retention purge: syncTrash failed", e instanceof Error ? e.message : e);
+  }
   const outcomes = await Promise.allSettled(doomed.map((d) => storage.remove(d.bucket, d.key)));
   const lost = outcomes.filter((o) => o.status === "rejected").length;
   if (lost > 0) console.error(`Retention purge: ${lost} of ${doomed.length} stored files could not be removed`);
-  return { purged, filesRemoved: doomed.length - lost, failed };
+  return { purged, filesRemoved: doomed.length - lost + syncRemoved, failed };
 }

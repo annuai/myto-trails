@@ -9,8 +9,11 @@ import { toLatLng } from '@/api/types';
 import { setSaved, useSaved, useTrail } from '@/api/useApi';
 import { useTrailCommentsSection } from '@/features/community/useTrailCommentsSection';
 import { PlanTripSheet } from '@/features/trip/PlanTripSheet';
+import { uid } from '@/lib/id';
+import { trailStartPoint } from '@/lib/trailStart';
+import { trailStop } from '@/lib/tripStops';
 import { RideStartActions } from '@/features/trip/RideStartActions';
-import { recordNow } from '@/features/trip/startTrip';
+import { recordNow, rideLoneTrail } from '@/features/trip/startTrip';
 import { TrailCarry } from '@/features/trail/TrailCarry';
 import { WomenSafe } from '@/features/trail/WomenSafe';
 import { RiderReports } from '@/features/RiderReports';
@@ -165,7 +168,7 @@ export default function TrailDetail() {
   </>);
   const actionsEl = (<>
       <View style={{ marginTop: space[8], gap: space[3] }}>
-        <RideStartActions route={{ kind: 'trail', slug, name: detail.name, status: h.status, statusLabel: h.label }} label="Start ride" onNavigate={() => planTrip(detail)} onStart={() => { planTrip(detail); recordNow(router); }} />
+        <RideStartActions trail={{ slug, name: detail.name, status: h.status, statusLabel: h.label }} label="Start ride" onNavigate={() => planTrip(detail)} onStart={() => { planTrip(detail); rideLoneTrail({ slug, name: detail.name, status: h.status, statusLabel: h.label }, trailStartPoint(detail)); recordNow(router); }} />
         {pack ? (
           <Button variant="soft" icon={Trash2} label="Remove offline copy" trailing={mb(pack.bytes)} onPress={dropPack} />
         ) : (
@@ -180,12 +183,12 @@ export default function TrailDetail() {
 
   return (
     <Screen overlay={<>
-      <PlanTripSheet open={planning} onClose={() => setPlanning(false)} name={detail.name} route={{ kind: 'trail', slug, name: detail.name, status: h.status, statusLabel: h.label }} onCreated={(tripId) => router.push(`/trips/${tripId}`)} />
+      <PlanTripSheet open={planning} onClose={() => setPlanning(false)} name={detail.name} stop={trailStop({ slug, name: detail.name, status: h.status, statusLabel: h.label }, trailStartPoint(detail), uid())} onCreated={(tripId) => router.push(`/trips/${tripId}`)} />
       {comments.overlay}
     </>}>
       <BackHeader title="Trails" />
       {t.fromOffline ? <Card style={{ marginBottom: space[3], flexDirection: 'row', gap: space[3], alignItems: 'center' }}><Icon icon={CloudOff} tone="muted" /><Text variant="label" tone="muted" style={{ flex: 1 }}>Showing your downloaded copy, saved {formatDate(new Date(pack?.savedAt ?? nowMs()).toISOString().slice(0, 10))}. Access may have changed.</Text></Card> : null}
-      {landscape ? <Columns left={<>{topEl}{actionsEl}</>} right={<>{routeEl}{comments.body}</>} /> : <>{topEl}{routeEl}{actionsEl}{comments.body}</>}
+      <Columns rightStartsWithSection left={<>{topEl}{routeEl}</>} right={<>{actionsEl}{comments.body}</>} />
       <Text variant="caption" tone="muted" style={{ textAlign: 'center', marginTop: space[5] }}>{tiles === true ? 'Offline saves the details, access, route and map.' : inRegion ? 'Offline saves the details, access and route. The map is already saved with your offline region.' : 'Offline saves the details, access and route. Map tiles still need a connection.'}</Text>
     </Screen>
   );
