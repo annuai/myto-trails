@@ -1,9 +1,10 @@
 import type { LatLng } from './geo';
+import type { LegMark } from './legs';
 
 /** `rideId` is given when recording starts so everything made on the ride can point at it. A journal from before it has none. */
 export type JournalMeta = { startedAt: number; source: 'gps' | 'sim'; rideId?: string };
-/** A stop noted on a ride: fuel, water, food or a hazard. */
-export type JournalWaypoint = { name: string; lat: number; lng: number; kind?: 'fuel' | 'water' | 'food' | 'hazard' };
+/** A stop noted on a ride: fuel, water, food or a hazard. With a `stopId`, what happened to a trip day's place (lib/legs). */
+export type JournalWaypoint = { name: string; lat: number; lng: number; kind?: 'fuel' | 'water' | 'food' | 'hazard'; stopId?: string; leg?: LegMark };
 /** A pause the rider chose (a tea break). `to` is missing while the ride is still paused. */
 export type Pause = { from: number; to?: number };
 /** A recorded ride as it is kept: its details, points, stops and pauses. */

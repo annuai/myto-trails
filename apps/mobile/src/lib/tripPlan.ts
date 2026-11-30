@@ -1,13 +1,25 @@
+import type { Status } from '@/ui/Chip';
 import { clockLabel } from './community';
 import { addDays, daysUntil, formatShort, todayISO } from './dates';
 import type { TripStop } from './tripStops';
 
-/** Where a day of a trip goes: a published trail (kept as it was when chosen) or a route the rider made. */
-export type TripRoute =
-  | { kind: 'trail'; slug: string; name: string; status: 'good' | 'caution' | 'stop' | 'unknown'; statusLabel: string }
-  | { kind: 'mine'; id: string; name: string };
-/** One day of a trip: a note, its route and its stops. */
-export type TripDay = { id: string; note?: string; route?: TripRoute; /** Fuel, food and rest stops along the day, in order. */ stops?: TripStop[] };
+/** One day of a trip: a note and the places to go. Days stored before this had a `route` too: `lib/tripMigrate` converts it. */
+export type TripDay = { id: string; note?: string; /** The places of the day, in the order they are ridden. */ stops?: TripStop[] };
+
+/** The published trail of a day, as it was when chosen. */
+export type DayTrail = { slug: string; name: string; status: Status; statusLabel: string };
+
+/** The first trail among a day's places. */
+export function dayTrail(day: TripDay | undefined): DayTrail | undefined {
+  for (const s of day?.stops ?? []) if (s.line?.kind === 'trail') return { slug: s.line.slug, name: s.name, status: s.line.status, statusLabel: s.line.statusLabel };
+  return undefined;
+}
+
+/** "Bengaluru → Madikeri": the first place to the last, or the only one. Pass-through places only steer the road, so they never name a day. */
+export function dayTitle(day: TripDay | undefined): string | undefined {
+  const names = (day?.stops ?? []).filter((s) => !s.via).map((s) => s.name);
+  return names.length > 1 ? `${names[0]} → ${names[names.length - 1]}` : names[0];
+}
 
 /**
  * A trip with a start date is planned ahead; one without (made before dates existed) is only a record of rides. A trip that was

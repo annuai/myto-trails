@@ -10,7 +10,7 @@ import { hasLink, rideAtISO } from '@/lib/community';
 import { addDays, todayISO } from '@/lib/dates';
 import type { Place } from '@/lib/placeSearch';
 import { useOnChange } from '@/lib/useOnChange';
-import { PlaceSearch } from '@/features/route/PlaceSearch';
+import { PlaceSearch } from '@/features/place/PlaceSearch';
 import { Button } from '@/ui/Button';
 import { ChoiceChip } from '@/ui/Chip';
 import { DateField } from '@/ui/DateField';

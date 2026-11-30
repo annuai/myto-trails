@@ -13,8 +13,8 @@ export type KeychainLike = {
  * first time it is read, and a read that still fails (right after a restart, before any unlock) reads as signed out and calls `onUnreadable`,
  * so the caller can read again once the app is in front.
  */
-export function keychainStorage(kc: KeychainLike, onUnreadable: () => void) {
-  const options = { keychainAccessible: kc.AFTER_FIRST_UNLOCK };
+export function keychainStorage(kc: KeychainLike, onUnreadable: () => void, accessible: number = kc.AFTER_FIRST_UNLOCK) {
+  const options = { keychainAccessible: accessible };
   return {
     getItem: async (key: string): Promise<string | null> => {
       let value: string | null;

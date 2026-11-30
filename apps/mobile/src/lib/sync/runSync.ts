@@ -5,12 +5,17 @@ import { decodeTrack } from './trackCodec';
 /** What the network side must offer. `api.ts` implements it over /api/v1; tests implement it with a fake server. */
 export type SyncApi = {
   push(deviceId: string, changes: unknown[]): Promise<PushResult>;
-  pull(q: { deviceId: string; since: string | null; limit: number }): Promise<{ changes: Pulled[]; cursor: string; more: boolean }>;
+  /** `frozen`: also answer after the rider has a keyring, which only the phone doing the move may ask for (`migrateLegacy`). */
+  pull(q: { deviceId: string; since: string | null; limit: number; frozen?: true }): Promise<{ changes: Pulled[]; cursor: string; more: boolean }>;
   putTrack(rideId: string, bytes: Uint8Array): Promise<'ok' | 'no_such_ride' | 'over_quota' | 'too_large'>;
   getTrack(rideId: string): Promise<Uint8Array | null>;
 };
 /** What one sync run needs: the API, the adapters, the sync state and the clock. */
-export type SyncDeps = { api: SyncApi; adapters: Adapter[]; get: () => SyncState; set: (s: SyncState) => void; now: () => number };
+export type SyncDeps = {
+  api: SyncApi; adapters: Adapter[]; get: () => SyncState; set: (s: SyncState) => void; now: () => number;
+  /** Nothing is sent. The move to encrypted sync uses this: a phone setting up encryption must not put its things on the server in plaintext first. */
+  pullOnly?: true;
+};
 
 /** A failure the rider can act on, with the state it leaves behind. */
 export class SyncFailure extends Error { constructor(readonly kind: 'scope' | 'other', message: string) { super(message); } }
@@ -31,13 +36,13 @@ export async function runSync(d: SyncDeps): Promise<void> {
   d.set(scan(d.get(), d.adapters, d.now()));
 
   // 1. Send.
-  for (const batch of buildBatches(d.get(), d.adapters)) {
+  for (const batch of d.pullOnly ? [] : buildBatches(d.get(), d.adapters)) {
     const result = await d.api.push(d.get().deviceId, batch.changes);
     d.set(afterPush(d.get(), batch, result, d.adapters));
   }
 
   // 2. Tracks of rides that were just sent. A failed upload stays pending; a ride that has gone, or is too big, is dropped.
-  for (const id of d.get().tracksPending) {
+  for (const id of d.pullOnly ? [] : d.get().tracksPending) {
     const bytes = rides?.track?.(id) ?? null;
     const outcome = bytes ? await d.api.putTrack(id, bytes) : 'no_such_ride';
     if (outcome === 'ok' || outcome === 'no_such_ride' || outcome === 'too_large') d.set({ ...d.get(), tracksPending: d.get().tracksPending.filter((x) => x !== id) });

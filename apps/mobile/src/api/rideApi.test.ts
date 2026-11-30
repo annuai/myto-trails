@@ -57,9 +57,7 @@ describe('ride companion API clients', () => {
   });
   it('shared routes', async () => {
     const s = await import('./sharedRoutes');
-    await s.createSharedRoute('tok', { name: 'R', points: [[1, 2], [3, 4]], distanceKm: 1 });
-    expect(sent()).toMatchObject({ url: '/shared-routes', method: 'POST' });
-    calls.length = 0; await s.getSharedRoute('s1');
+    await s.getSharedRoute('s1');
     expect(sent()).toMatchObject({ url: '/shared-routes/s1', method: 'GET', auth: undefined });
     calls.length = 0; await s.deleteSharedRoute('tok', 's1');
     expect(sent()).toMatchObject({ url: '/shared-routes/s1', method: 'DELETE', auth: 'Bearer tok' });

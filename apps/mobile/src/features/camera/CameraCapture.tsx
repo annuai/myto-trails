@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Modal, PanResponder, Pressable, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
-import { Skia, type SkCanvas, type SkImage } from '@shopify/react-native-skia';
 import { useSharedValue } from 'react-native-reanimated';
-import { SkiaCamera, type SkiaCameraRef } from 'react-native-vision-camera-skia';
-import { useCameraDevice, useCameraPermission, usePhotoOutput, type Frame } from 'react-native-vision-camera';
+import { useCameraDevice, useCameraPermission } from 'react-native-vision-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Grid3x3, Image as ImageIcon, RefreshCcw, X, Zap, ZapOff } from 'lucide-react-native';
@@ -21,6 +19,7 @@ import { Text } from '@/ui/Text';
 import { cameraTokens as k } from './CameraCapture.tokens';
 import { LookSwatch } from './LookSwatch';
 import { GridOverlay } from './GridOverlay';
+import { LiveCamera, type LiveCameraHandle } from './LiveCamera';
 
 const FLASH = ['off', 'auto', 'on'] as const;
 const FLASH_LABEL = { off: 'Flash off', auto: 'Flash auto', on: 'Flash on' } as const;
@@ -35,9 +34,7 @@ export function CameraCapture({ open, onPhoto, onClose }: { open: boolean; onPho
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission();
   const [facing, setFacing] = useState<'back' | 'front'>('back');
   const device = useCameraDevice(facing);
-  // JPEG, not the camera's default of its native format (HEIC on an iPhone): the rest of the app, Skia included, reads JPEG.
-  const photoOutput = usePhotoOutput({ containerFormat: 'jpeg' });
-  const cam = useRef<SkiaCameraRef>(null);
+  const cam = useRef<LiveCameraHandle>(null);
   const [flash, setFlash] = useState<(typeof FLASH)[number]>('off');
   const [grid, setGrid] = useState(false);
   const [zoom, setZoom] = useState<number>(k.zooms[0]);
@@ -54,28 +51,6 @@ export function CameraCapture({ open, onPhoto, onClose }: { open: boolean; onPho
   // The look reaches the frame worklet through a shared value, so changing it never rebuilds the camera.
   const uniforms = useSharedValue<Record<string, number[]>>(uniformMap(look, 1, 1));
   useEffect(() => { uniforms.value = uniformMap(look, 1, 1); }, [look, uniforms]);
-
-  // One closure for the camera's whole life: a new one (any re-render of this screen) would make the camera rebuild its frame
-  // output while frames are in flight. The per-frame Skia objects are disposed so a long session does not grow without bound.
-  const onFrame = useCallback((frame: Frame, render: (draw: (state: { frameTexture: SkImage; canvas: SkCanvas }) => void) => void) => {
-    'worklet';
-    render(({ frameTexture, canvas }) => {
-      'worklet';
-      if (!filmEffect) return;
-      const landscape = frame.orientation === 'left' || frame.orientation === 'right';
-      const w = landscape ? frame.height : frame.width;
-      const h = landscape ? frame.width : frame.height;
-      const builder = Skia.RuntimeShaderBuilder(filmEffect);
-      const u = uniforms.value;
-      for (const key in u) builder.setUniform(key, key === 'size' ? [w, h] : u[key]!);
-      const filter = Skia.ImageFilter.MakeRuntimeShader(builder, null, null);
-      const paint = Skia.Paint();
-      paint.setImageFilter(filter);
-      canvas.drawImage(frameTexture, 0, 0, paint);
-      paint.dispose(); filter.dispose(); builder.dispose();
-    });
-    frame.dispose();
-  }, [uniforms]);
 
   const choose = (id: LookId) => {
     if (id === look.id) return;
@@ -98,7 +73,7 @@ export function CameraCapture({ open, onPhoto, onClose }: { open: boolean; onPho
     if (!at) return;
     setFocusAt(at);
     setTimeout(() => setFocusAt(undefined), k.focusHoldMs);
-    try { await cam.current?.focusTo(at); } catch { /* no frame yet, or this camera cannot focus */ }
+    await cam.current?.focus(at);
   };
 
   const take = async () => {
@@ -107,8 +82,8 @@ export function CameraCapture({ open, onPhoto, onClose }: { open: boolean; onPho
     try {
       buzz.settle();
       setShot(true); setTimeout(() => setShot(false), k.flashMs);
-      const p = await photoOutput.capturePhotoToFile({ flashMode: device?.hasFlash ? flash : 'off' }, {});
-      onPhoto(`file://${p.filePath}`, look);
+      if (!cam.current) throw new Error('No viewfinder to take the photo with.');
+      onPhoto(await cam.current.capture(device?.hasFlash ? flash : 'off'), look);
     } catch {
       setProblem('Could not take the photo. Try again.');
     } finally { setBusy(false); }
@@ -152,17 +127,7 @@ export function CameraCapture({ open, onPhoto, onClose }: { open: boolean; onPho
               style={{ width: '100%', aspectRatio: k.aspect, maxHeight: '100%', alignSelf: 'center', overflow: 'hidden', borderRadius: k.corner, backgroundColor: fixed.shadow }}
             >
               {live ? (
-                <SkiaCamera
-                  ref={cam}
-                  style={StyleSheet.absoluteFill}
-                  device={device}
-                  isActive={open}
-                  zoom={zoom}
-                  outputs={[photoOutput]}
-                  pixelFormat="yuv"
-                  enablePreviewSizedOutputBuffers
-                  onFrame={onFrame}
-                />
+                <LiveCamera ref={cam} device={device} zoom={zoom} uniforms={uniforms} />
               ) : null}
               {grid ? <GridOverlay /> : null}
               {focusAt ? <View pointerEvents="none" style={{ position: 'absolute', left: focusAt.x - k.focusRing / 2, top: focusAt.y - k.focusRing / 2, width: k.focusRing, height: k.focusRing, borderRadius: k.corner, borderWidth: k.gridLine * 2, borderColor: fixed.white }} /> : null}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { glideMs, matchToRoad, roundedDistanceM, smoothHeading, turnBetween, unwrapBearing } from './rideCamera';
+import { glideMs, matchToRoad, snapLimitM, startSmoothed, stepSmoothed, roundedDistanceM, smoothHeading, turnBetween, unwrapBearing } from './rideCamera';
 import { prepareTrail } from './trailGuide';
 
 describe('turnBetween and unwrapBearing', () => {
@@ -52,6 +52,36 @@ describe('matchToRoad', () => {
   it('never lets the distance along go back by a little', () => {
     const m = matchToRoad(road, { lat: 13 + 490 / 111_320, lng: 77 }, true, 500)!;
     expect(m.alongM).toBe(500);
+  });
+});
+
+// Bug: the pointer sat on the planned route while the rider was clearly beside it, because 30 m / 50 m ignored how sure the GPS was.
+describe('snapping by how accurate the fix is', () => {
+  const road = prepareTrail(Array.from({ length: 101 }, (_, i) => ({ lat: 13 + (i * 20) / 111_320, lng: 77 })));
+  const beside = (m: number) => ({ lat: 13 + 500 / 111_320, lng: 77 + m / (111_320 * Math.cos((13 * Math.PI) / 180)) });
+  const match = (offM: number, accM: number | undefined, snapped = false) => matchToRoad(road, beside(offM), snapped, undefined, undefined, accM);
+  it('does not pull a rider 20 m off onto the road when the fix is good to 2 m', () => expect(match(20, 2)).toBeNull());
+  it('still pulls a fix 20 m off onto the road when it is only good to 15 m', () => expect(match(20, 15)).not.toBeNull());
+  it('lets go of a rider 25 m off once the fix is good to 2 m', () => expect(match(25, 2, true)).toBeNull());
+  it('keeps the old limits when the accuracy is not known', () => {
+    expect(snapLimitM(undefined, false)).toBe(30);
+    expect(snapLimitM(undefined, true)).toBe(50);
+  });
+  it('joins at twice the accuracy within 10 to 30 m, and leaves 10 m further out, never past 50 m', () => {
+    expect([snapLimitM(2, false), snapLimitM(8, false), snapLimitM(40, false)]).toEqual([10, 16, 30]);
+    expect([snapLimitM(2, true), snapLimitM(40, true)]).toEqual([20, 40]);
+  });
+  it('shows the fix itself and the real direction of travel while not on the road', () => {
+    const fix = beside(20);
+    const at = { position: fix, speedMps: 10, course: 90, road, now: 1000 };
+    const free = stepSmoothed(startSmoothed, { ...at, accM: 2 });
+    expect(free.out.position).toEqual(fix);
+    expect(free.out.heading).toBe(90);
+    expect(free.out.arrow).toBe(90);
+    const on = stepSmoothed(startSmoothed, { ...at, accM: 15 });
+    expect(on.out.position!.lng).toBeCloseTo(77, 5);
+    expect(on.out.heading).toBeLessThan(1);
+    expect(on.state.snapped).toBe(true);
   });
 });
 

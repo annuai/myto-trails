@@ -1,16 +1,7 @@
-import { pathLength, type LatLng } from './geo';
+import type { LatLng } from './geo';
 
 /** Average speed used for a rough estimate on mixed roads and trails. */
 export const PLAN_KMH = 35;
-
-/** A planned route: its points, distance and estimated time. */
-export type PlannedRoute = { points: LatLng[]; distanceKm: number; etaMin: number };
-
-/** A route from the points a rider tapped on the map, joined by straight lines. The estimate is rough on purpose. */
-export function planRoute(tapped: LatLng[], kmh: number = PLAN_KMH): PlannedRoute {
-  const distanceKm = pathLength(tapped) / 1000;
-  return { points: tapped, distanceKm, etaMin: Math.round((distanceKm / kmh) * 60) };
-}
 
 /** Douglas-Peucker: drops points that lie within `toleranceM` of the line between the points kept. The ends are always kept. */
 export function simplify(points: LatLng[], toleranceM: number): LatLng[] {

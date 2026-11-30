@@ -4,3 +4,7 @@
  */
 export const mapsDirectionsUrl = (p: { lat: number; lng: number }): string =>
   `https://www.google.com/maps/dir/?api=1&destination=${p.lat.toFixed(6)},${p.lng.toFixed(6)}&travelmode=driving`;
+
+/** Google Maps showing one spot, for looking at it rather than being taken there. No key, as above. */
+export const mapsPlaceUrl = (p: { lat: number; lng: number }): string =>
+  `https://www.google.com/maps/search/?api=1&query=${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;

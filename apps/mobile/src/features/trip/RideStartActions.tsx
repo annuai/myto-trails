@@ -4,7 +4,7 @@ import { Navigation, Play } from 'lucide-react-native';
 import { useTrail } from '@/api/useApi';
 import { haversine } from '@/lib/geo';
 import { atTrailStart, distanceAway, trailStartPoint } from '@/lib/trailStart';
-import type { TripRoute } from '@/lib/tripPlan';
+import type { DayTrail } from '@/lib/tripPlan';
 import { useLocation } from '@/store/location';
 import { useNavigateChoice } from '@/store/navigateChoice';
 import { space } from '@/theme/tokens';
@@ -13,8 +13,8 @@ import { Text } from '@/ui/Text';
 import { TextButton } from '@/ui/TextButton';
 
 type Props = {
-  /** The route being ridden. Only a published trail changes what the buttons do. */
-  route?: TripRoute;
+  /** The published trail being ridden, if any: it changes what the buttons offer. */
+  trail?: DayTrail;
   /** What the start button says when it records: "Start trip", "Record day 2", "Start ride". */
   label: string;
   /** Begin recording. */
@@ -28,9 +28,9 @@ type Props = {
  * The start control of a planned ride. Start always records, from wherever the rider sets off: the whole ride is recorded, not just the
  * trail. For a published trail Navigate to start point sits under it until the rider is at the start (within 150 m).
  */
-export function RideStartActions({ route, label, onStart, onNavigate, big }: Props) {
-  if (route?.kind !== 'trail') return <Button variant="accent" big={big} icon={Play} label={label} onPress={onStart} />;
-  return <TrailStartActions slug={route.slug} label={label} onStart={onStart} onNavigate={onNavigate} big={big} />;
+export function RideStartActions({ trail, label, onStart, onNavigate, big }: Props) {
+  if (!trail) return <Button variant="accent" big={big} icon={Play} label={label} onPress={onStart} />;
+  return <TrailStartActions slug={trail.slug} label={label} onStart={onStart} onNavigate={onNavigate} big={big} />;
 }
 
 /** Where a trail begins and how far the rider is from it. `navigate` opens the sheet that asks how to get there. */
@@ -72,6 +72,6 @@ export function TrailHint({ slug, onNavigate }: { slug: string; /** Shows a Navi
 }
 
 /** The single start button of a screen where the rider picks first. It always records. */
-export function StartBar({ label, onStart }: Pick<Props, 'label' | 'onStart'> & { route?: TripRoute; onNavigate?: () => void }) {
+export function StartBar({ label, onStart }: Pick<Props, 'label' | 'onStart'> & { trail?: DayTrail; onNavigate?: () => void }) {
   return <Button big variant="accent" label={label} onPress={onStart} />;
 }

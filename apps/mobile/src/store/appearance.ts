@@ -18,6 +18,9 @@ type State = {
   /** Anonymous usage statistics (see `lib/analytics`). On unless the rider turns it off; change it through `setUsageStats` there. */
   usageStats: boolean;
   setUsageStats: (on: boolean) => void;
+  /** The map leans back (a 2.5D view) while navigating. On unless the rider picks the flat map. */
+  mapTilt: boolean;
+  setMapTilt: (on: boolean) => void;
 };
 
 /** The appearance choices: inverted colours and haptics. */
@@ -29,7 +32,8 @@ export const useAppearance = create<State>()(
       speedTicks: true, setSpeedTicks: (speedTicks) => set({ speedTicks }),
       crashReports: true, setCrashReports: (crashReports) => set({ crashReports }),
       usageStats: true, setUsageStats: (usageStats) => set({ usageStats }),
+      mapTilt: true, setMapTilt: (mapTilt) => set({ mapTilt }),
     }),
-    { name: 'myto-appearance', storage, partialize: (s) => ({ inverted: s.inverted, haptics: s.haptics, speedTicks: s.speedTicks, crashReports: s.crashReports, usageStats: s.usageStats }) },
+    { name: 'myto-appearance', storage, partialize: (s) => ({ inverted: s.inverted, haptics: s.haptics, speedTicks: s.speedTicks, crashReports: s.crashReports, usageStats: s.usageStats, mapTilt: s.mapTilt }) },
   ),
 );

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const checkins = vi.hoisted(() => ({ arriveCheckin: vi.fn(), extendCheckin: vi.fn(), getMyCheckin: vi.fn(), createCheckin: vi.fn(), pingCheckin: vi.fn() }));
 const groups = vi.hoisted(() => ({ createGroupRide: vi.fn(), endGroupRide: vi.fn(), joinGroupRide: vi.fn(), leaveGroupRide: vi.fn(), setRegroup: vi.fn(), setRiderTitles: vi.fn(), syncGroupRide: vi.fn(), passLead: vi.fn(), setSuccessor: vi.fn(), takeLead: vi.fn(), takeBack: vi.fn() }));
 const reports = vi.hoisted(() => ({ confirmConditionReport: vi.fn(), createConditionReport: vi.fn(), listConditionReports: vi.fn() }));
-const shared = vi.hoisted(() => ({ createSharedRoute: vi.fn(), deleteSharedRoute: vi.fn(), getSharedRoute: vi.fn() }));
+const shared = vi.hoisted(() => ({ deleteSharedRoute: vi.fn(), getSharedRoute: vi.fn() }));
 // Only the database-touching functions are replaced; parsing and validation run for real.
 vi.mock("../rides/checkins", async (orig) => ({ ...(await orig<typeof import("../rides/checkins")>()), ...checkins }));
 vi.mock("../rides/group-rides", async (orig) => ({ ...(await orig<typeof import("../rides/group-rides")>()), ...groups }));
@@ -187,16 +187,10 @@ describe("condition report routes", () => {
 });
 
 describe("shared route routes", () => {
-  const route = { name: "Loop", points: [[12, 77], [12.1, 77.1]], distanceKm: 5 };
-
-  it("shares a route and returns its page address", async () => {
-    shared.createSharedRoute.mockResolvedValueOnce({ ok: true, id: "abcdefghjk" });
-    expect(await call("POST", "/shared-routes", route)).toEqual({ status: 201, body: { id: "abcdefghjk", url: "https://x.test/route/abcdefghjk" } });
-  });
-
-  it("refuses a body that is not a route, before the database", async () => {
-    expect(await call("POST", "/shared-routes", { ...route, points: [[12, 77]] })).toMatchObject({ status: 422 });
-    expect(shared.createSharedRoute).not.toHaveBeenCalled();
+  // Older app versions still call this, so it must answer with a sentence they can show, and save nothing.
+  it("no longer shares a new route, and says so plainly", async () => {
+    const body = { name: "Loop", points: [[12, 77], [12.1, 77.1]], distanceKm: 5 };
+    expect(await call("POST", "/shared-routes", body)).toEqual({ status: 410, body: { error: { code: "gone", message: "Sharing routes as links has ended." } } });
   });
 
   it("returns a route to anyone, and 404s for an unknown one; only the owner can delete", async () => {
@@ -218,6 +212,14 @@ describe("the route table", () => {
     expect(doc.paths["/checkins"]!.post!.security).toEqual([{ deviceToken: ["write:submission"] }]);
     expect(doc.paths["/checkins"]!.post!.responses).toHaveProperty("201");
     expect(doc.paths["/group-rides/{id}/end"]!.post!.responses).toHaveProperty("204");
+  });
+
+  it("marks creating a share link deprecated, answering only with errors", () => {
+    const doc = buildOpenApi(routes) as { paths: Record<string, Record<string, { deprecated?: boolean; responses: Record<string, unknown> }>> };
+    const post = doc.paths["/shared-routes"]!.post!;
+    expect(post.deprecated).toBe(true);
+    expect(Object.keys(post.responses)).toEqual(["401", "403", "410", "429"]);
+    expect(doc.paths["/shared-routes/{id}"]!.delete!.deprecated).toBeUndefined();
   });
 
   it("has no two routes that answer the same method and path", () => {

@@ -4,7 +4,7 @@ import { isValidSlug } from "@moto-trails/domain";
 import { arriveCheckin, extendCheckin, getMyCheckin, createCheckin, parseExpectedAt, parseNewCheckin, parsePosition, pingCheckin } from "../rides/checkins";
 import { confirmConditionReport, createConditionReport, listConditionReports } from "../rides/condition-reports";
 import { activeClubGroupRide, createGroupRide, endGroupRide, joinGroupRide, leaveGroupRide, markHome, passLead, setRegroup, setRiderTitles, setSuccessor, syncGroupRide, takeBack, takeLead } from "../rides/group-rides";
-import { createSharedRoute, deleteSharedRoute, getSharedRoute, parseSharedRoute } from "../rides/shared-routes";
+import { deleteSharedRoute, getSharedRoute } from "../rides/shared-routes";
 import { ApiError, fail, ok, type Ctx, type RouteDef } from "./http";
 
 const asObject = async (c: Ctx): Promise<Record<string, unknown>> => {
@@ -39,9 +39,6 @@ const GROUP: Reasons = {
 const REPORT: Reasons = {
   not_member: NOT_MEMBER, not_found: [404, "That isn't available any more."], invalid: [422, "Pick what you saw, with a time that is not in the future or more than 30 days ago."],
   no_links: [422, "Please leave web addresses out."], rate_limited: [429, "You are reporting too fast. Try again in a little while."], own_report: [409, "You can't confirm your own report."],
-};
-const ROUTE: Reasons = {
-  not_member: NOT_MEMBER, rate_limited: [429, "You can share twenty routes a day."], too_many: [409, "You have shared 50 routes. Delete one first."],
 };
 
 const trailSlug = (c: Ctx) => {
@@ -225,13 +222,11 @@ export const rideRoutes: RouteDef[] = [
     },
   },
 
+  // Route links ended, but installed app versions still call this: 410 gives them a sentence to show where a removed route would 404.
   {
-    method: "POST", path: "/shared-routes", access: "write:submission", summary: "Share a route as a link (body: name, points [[lat,lng]] 2 to 2000, waypoints, distanceKm, elevationGainM). Trim your start and end first",
-    async handler(c) {
-      const route = parseSharedRoute(await asObject(c));
-      if (!route) return fail(422, "invalid", "Send 2 to 2000 points as [lat, lng], up to 50 waypoints, and the distance in km.");
-      const r = await createSharedRoute(c.sql, { userId: c.userId, route });
-      return r.ok ? ok({ id: r.id, url: `${c.siteUrl}/route/${r.id}` }, 201) : failWith(ROUTE, r.reason);
+    method: "POST", path: "/shared-routes", access: "write:submission", summary: "Ended: routes can no longer be shared as links. Always answers 410",
+    async handler() {
+      return fail(410, "gone", "Sharing routes as links has ended.");
     },
   },
   {

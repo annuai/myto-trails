@@ -16,12 +16,25 @@ const key = (passphrase: string, salt: Uint8Array) => scryptAsync(utf8(passphras
 /** Derives the key once per file; a streamed backup seals every record with it. */
 export const deriveKey = key;
 
-/** `n` random bytes. */
-export async function randomBytes(n: number): Promise<Uint8Array> {
-  if (globalThis.crypto?.getRandomValues) return globalThis.crypto.getRandomValues(new Uint8Array(n));
-  const { getRandomBytes } = await import('expo-crypto');
-  return getRandomBytes(n);
+/** scrypt cost. The caller must bound these before they get here: they set how much memory and time one call takes. */
+export type ScryptParams = { N: number; r: number; p: number };
+/** A 32-byte key with a chosen cost (cloud sync stores its cost in the keyring). Text is normalised as backup passphrases are; bytes go in as they are. */
+export const deriveKeyWith = (secret: string | Uint8Array, salt: Uint8Array, { N, r, p }: ScryptParams, onProgress?: (done: number) => void) =>
+  scryptAsync(typeof secret === 'string' ? utf8(secret.normalize('NFKC')) : secret, salt, { ...SCRYPT, N, r, p, onProgress });
+
+/**
+ * `n` bytes (at most 65536) from the system's secure generator, for keys, salts, nonces and sign-in verifiers. Hermes has no `crypto`, and
+ * expo-crypto's `getRandomBytes` answers with Math.random in a development build without the old bridge. `getRandomValues` is native only.
+ */
+export async function secureRandomBytes(n: number): Promise<Uint8Array> {
+  const out = new Uint8Array(n);
+  if (globalThis.crypto?.getRandomValues) return globalThis.crypto.getRandomValues(out);
+  const { getRandomValues } = await import('expo-crypto');
+  return getRandomValues(out);
 }
+
+/** The name backups use for it. */
+export const randomBytes = secureRandomBytes;
 
 /** Returns base64 of salt + nonce + ciphertext (the ciphertext ends with the Poly1305 tag). */
 export async function encrypt(plain: Uint8Array, passphrase: string, header: Header): Promise<string> {

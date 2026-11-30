@@ -20,6 +20,9 @@ function db(): Promise<SQLiteDatabase> {
     await d.execAsync('ALTER TABLE waypoints ADD COLUMN kind TEXT').catch(() => undefined);
     // The same for the ride id, so a ride recorded before ride ids can still be recovered.
     await d.execAsync('ALTER TABLE meta ADD COLUMN ride_id TEXT').catch(() => undefined);
+    // And what happened to a trip day's place. Without these a recovered ride would forget which places it reached.
+    await d.execAsync('ALTER TABLE waypoints ADD COLUMN stop_id TEXT').catch(() => undefined);
+    await d.execAsync('ALTER TABLE waypoints ADD COLUMN leg TEXT').catch(() => undefined);
     return d;
   })();
   return opened;
@@ -40,7 +43,7 @@ export const journal: Journal = {
     await (await db()).runAsync('INSERT INTO fixes (lat, lng, t, ele, speed, acc) VALUES (?, ?, ?, ?, ?, ?)', f.lat, f.lng, f.t ?? null, f.ele ?? null, f.speed ?? null, f.acc ?? null);
   },
   async appendWaypoint(w) {
-    await (await db()).runAsync('INSERT INTO waypoints (name, lat, lng, kind) VALUES (?, ?, ?, ?)', w.name, w.lat, w.lng, w.kind ?? null);
+    await (await db()).runAsync('INSERT INTO waypoints (name, lat, lng, kind, stop_id, leg) VALUES (?, ?, ?, ?, ?, ?)', w.name, w.lat, w.lng, w.kind ?? null, w.stopId ?? null, w.leg ?? null);
   },
   async retypeWaypoint(index, kind, name) {
     await (await db()).runAsync('UPDATE waypoints SET kind = ?, name = ? WHERE id = (SELECT id FROM waypoints ORDER BY id LIMIT 1 OFFSET ?)', kind, name, index);
@@ -60,8 +63,8 @@ export const journal: Journal = {
     const meta = await d.getFirstAsync<{ started_at: number; source: 'gps' | 'sim'; ride_id: string | null }>('SELECT started_at, source, ride_id FROM meta WHERE id = 1');
     if (!meta) return null;
     const rows = await d.getAllAsync<FixRow>('SELECT lat, lng, t, ele, speed, acc FROM fixes ORDER BY id');
-    const wpRows = await d.getAllAsync<{ name: string; lat: number; lng: number; kind: JournalWaypoint['kind'] | null }>('SELECT name, lat, lng, kind FROM waypoints ORDER BY id');
-    const waypoints: JournalWaypoint[] = wpRows.map(({ kind, ...w }) => (kind ? { ...w, kind } : w));
+    const wpRows = await d.getAllAsync<{ name: string; lat: number; lng: number; kind: JournalWaypoint['kind'] | null; stop_id: string | null; leg: JournalWaypoint['leg'] | null }>('SELECT name, lat, lng, kind, stop_id, leg FROM waypoints ORDER BY id');
+    const waypoints: JournalWaypoint[] = wpRows.map(({ kind, stop_id, leg, ...w }) => ({ ...w, ...(kind ? { kind } : {}), ...(stop_id ? { stopId: stop_id } : {}), ...(leg ? { leg } : {}) }));
     const events = await d.getAllAsync<{ kind: string; t: number }>('SELECT kind, t FROM events ORDER BY id');
     const pauses: Pause[] = [];
     for (const e of events) { if (e.kind === 'pause') pauses.push({ from: e.t }); else if (pauses.length) pauses[pauses.length - 1].to = e.t; }

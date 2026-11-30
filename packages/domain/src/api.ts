@@ -59,7 +59,7 @@ export type ClubDetail = { club: ClubView; members: ClubMember[] | null };
  */
 export type MyProfile = { displayName: string; public: boolean; bio: string | null; gender: "male" | "female" | "other" | null; phone: string | null; welcomeDone: boolean };
 /** The signed-in rider's own profile, with the scopes their device token holds. */
-export type MeProfile = { displayName: string; email: string; scopes: string[]; avatarUrl: string | null; bike: Bike | null; profile: MyProfile };
+export type MeProfile = { /** The account's id. Absent from a server older than encrypted sync. */ id?: string; displayName: string; email: string; scopes: string[]; avatarUrl: string | null; bike: Bike | null; profile: MyProfile };
 
 /** A reply under a club post. */
 export type ClubReply = { id: string; authorName: string; body: string; createdAt: string; mine: boolean };

@@ -5,6 +5,7 @@ import type { Sql, TransactionSql } from "postgres";
 import type { StorageBucket, StorageProvider } from "../storage";
 import { photoCopyKeys } from "../community/photo-shared";
 import { trackKeys } from "../sync/sync";
+import { UPLOAD_GRACE_MS, trashObjects } from "../sync/trash";
 
 type Db = Sql | TransactionSql;
 
@@ -54,6 +55,8 @@ export async function deleteAccount(sql: Sql, storage: StorageProvider, userId: 
   const doomed: { bucket: StorageBucket; key: string }[] = [];
 
   const result = await sql.begin(async (tx): Promise<DeleteAccountResult> => {
+    // Before the rider's own row: encrypted sync locks these two in this order, and the other order can deadlock (sync/v2.ts).
+    await tx`select user_id from sync_account where user_id = ${userId} for update`;
     const [user] = await tx`select email, display_name from app_user where id = ${userId} for update`;
     if (!user) return { ok: true };
 
@@ -95,6 +98,11 @@ export async function deleteAccount(sql: Sql, storage: StorageProvider, userId: 
 
     // Synced ride tracks. The records follow the account (cascade); the files are removed after the commit like the rest.
     for (const key of await trackKeys(tx, userId)) doomed.push({ bucket: "originals", key });
+
+    // Encrypted sync files. Also listed for the purge: a failed removal is retried, and an upload address may still be open.
+    const synced = (await tx<{ object_key: string }[]>`select object_key from sync_blob where user_id = ${userId}`).map((r) => r.object_key);
+    await trashObjects(tx, synced, new Date(Date.now() + UPLOAD_GRACE_MS));
+    for (const key of synced) doomed.push({ bucket: "originals", key });
 
     // Their club photos (three public files each) go with them; the rows follow the account.
     for (const a of await tx`select stem from asset where owner_id = ${userId}`) {

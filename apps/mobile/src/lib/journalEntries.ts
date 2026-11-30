@@ -20,6 +20,8 @@ export type JournalEntry = {
   /** Voice length. */
   durationSec?: number;
   width?: number; height?: number;
+  /** The id of this entry's file in the encrypted cloud copy, once photo sync has sent it (lib/sync/media). */
+  mediaBlob?: string;
   /** The film look baked into a photo (its original is kept on the phone, so the look can be changed or removed). Absent on a plain photo. */
   look?: FilmLook;
 };

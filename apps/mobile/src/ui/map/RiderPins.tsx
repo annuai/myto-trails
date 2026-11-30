@@ -1,5 +1,5 @@
 import { Pressable, ScrollView, View } from 'react-native';
-import { MapPin, Navigation2, X } from 'lucide-react-native';
+import { MapPin, X } from 'lucide-react-native';
 import { STATUS_LABEL } from '@/lib/groupCore';
 import { clusterLabel, type RiderCluster, type RiderMark } from '@/lib/riderClusters';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -76,15 +76,3 @@ export function ClusterList({ cluster, onClose }: { cluster: RiderCluster; onClo
   );
 }
 
-/**
- * The arrow for the way the rider is facing, like Google Maps'. `rotation` is the heading minus the map's own bearing, in degrees:
- * while the map follows the rider it is turned to the heading, so the arrow points up the screen; once the rider has turned the
- * map by hand it still points the way the bike is going.
- */
-export function HeadingPointer({ rotation = 0 }: { rotation?: number }) {
-  return (
-    <View style={{ width: size.pin, height: size.pin, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: `${rotation}deg` }] }}>
-      <Navigation2 size={size.pin - space[2]} color={fixed.white} fill={fixed.position} strokeWidth={size.rule} />
-    </View>
-  );
-}

@@ -1,91 +1,169 @@
-import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useState } from 'react';
 import { useRouter } from 'expo-router';
-import { SYNC_LIMITS } from '@moto-trails/domain';
-import { getSyncUsage, type SyncUsage } from '@/api/sync';
-import { disableSync, enableSync, syncNow } from '@/lib/sync/syncNow';
+import { MediaSync } from '@/features/sync/MediaSync';
+import { SyncProblems, SyncStatus } from '@/features/sync/SyncStatus';
+import { useSyncStatus } from '@/features/sync/useSyncStatus';
+import { useSyncTask } from '@/features/sync/useSyncTask';
+import { deleteCloudCopy, discardPending, turnOffSync, turnOnSync } from '@/lib/sync/setup';
+import { syncNow } from '@/lib/sync/syncNow';
 import { startSignIn } from '@/lib/signIn';
-import { useAuth } from '@/store/auth';
-import { useSync, waitingCount } from '@/store/sync';
-import { space } from '@/theme/tokens';
+import { useMediaQueue } from '@/store/mediaQueue';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { BackHeader, PageTitle, SectionTitle } from '@/ui/Header';
+import { Stack } from '@/ui/layout';
 import { ListCard, Row } from '@/ui/ListCard';
 import { Screen } from '@/ui/Screen';
+import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 
-const MB = 1024 * 1024;
+/** The two ways of throwing the cloud copy away: both are confirmed first. `fresh` goes on to set up a new one. */
+type Confirm = 'delete' | 'fresh';
 
-function ago(at: number | null, now = Date.now()): string {
-  if (!at) return 'Not yet';
-  const m = Math.round((now - at) / 60_000);
-  return m < 1 ? 'Just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
-}
-
-/** Sync across phones: off until the rider turns it on, with plain words about what leaves the phone. */
+/** Sync across phones: off until the rider sets it up, encrypted on the phone before anything leaves it. */
 export default function SyncScreen() {
   const router = useRouter();
-  const token = useAuth((s) => s.token);
-  const s = useSync();
-  const [busy, setBusy] = useState(false);
-  const [usage, setUsage] = useState<SyncUsage>();
-  const [note, setNote] = useState<string>();
+  const { token, sync, view, pending, error, setError, reload } = useSyncStatus();
+  const task = useSyncTask();
+  const [confirm, setConfirm] = useState<Confirm>();
 
-  const loadUsage = useCallback(() => { if (token && s.enabled) void getSyncUsage(token).then(setUsage).catch(() => undefined); }, [token, s.enabled]);
-  useEffect(loadUsage, [loadUsage, s.lastSyncedAt]);
-
-  const run = async (f: () => Promise<void>, failed: string) => {
-    setBusy(true); setNote(undefined);
-    try { await f(); } catch { setNote(failed); } finally { setBusy(false); }
+  const act = (work: () => Promise<unknown>, then?: () => void) => {
+    setError(undefined);
+    void task.run(work, () => { then?.(); void reload(); });
   };
-  const waiting = waitingCount(s);
+  const setUp = () => router.push('/sync/setup');
+  const throwAway = () => {
+    const fresh = confirm === 'fresh';
+    setConfirm(undefined);
+    act(deleteCloudCopy, fresh ? setUp : undefined);
+  };
+
+  const turnOff = <Button variant="soft" label="Turn off sync on this phone" disabled={task.busy} onPress={() => act(turnOffSync)} />;
+  const deleteCopy = <Button variant="danger" label="Delete my cloud copy" disabled={task.busy} onPress={() => setConfirm('delete')} />;
+  // Asked for by hand: files that were waiting after a failure or a full cloud are tried again.
+  const syncButton = <Button variant="soft" label={task.busy ? 'Working…' : 'Sync now'} disabled={task.busy} onPress={() => { useMediaQueue.getState().retry(); act(syncNow); }} />;
+  const kept = <Text variant="label" tone="muted">Your phones keep their own data either way.</Text>;
 
   return (
-    <Screen>
+    <Screen overlay={
+      <Sheet open={!!confirm} title={confirm === 'fresh' ? 'Start a new cloud copy?' : 'Delete your cloud copy?'} onClose={() => setConfirm(undefined)}>
+        <Text variant="body" tone="muted">
+          {confirm === 'fresh'
+            ? 'Use this only if you have lost both your passphrase and your recovery code. The old cloud copy is deleted for good, with anything that is only in it. What is on your phones stays, and your other phones must unlock the new copy.'
+            : 'It is deleted from our servers for good. Your phones keep their own data, and stop syncing.'}
+        </Text>
+        <Button variant="danger" label={confirm === 'fresh' ? 'Delete it and start new' : 'Delete cloud copy'} onPress={throwAway} />
+        <Button variant="soft" label="Keep it" onPress={() => setConfirm(undefined)} />
+      </Sheet>
+    }>
       <BackHeader title="You" />
-      <PageTitle sub="Your rides, trips and to-dos on every phone you sign in on, and safe if you lose one.">Sync</PageTitle>
+      <PageTitle sub="The same things on every phone you sign in on, and safe if you lose one.">Sync</PageTitle>
 
       {/* One column with a gap, so a note never touches the card or button next to it. */}
-      <View style={{ gap: space[3] }}>
-        {!token ? (
+      <Stack gap={3}>
+        {view === 'signed-out' ? (
           <>
             <Text variant="label" tone="muted">Sign in to sync. Your account is how Myto Moto knows which phones are yours.</Text>
             <Button label="Sign in" onPress={() => void startSignIn('/sync')} />
           </>
-        ) : !s.enabled ? (
+        ) : null}
+
+        {view === 'loading' ? <Text variant="label" tone="muted">Checking your cloud copy…</Text> : null}
+
+        {view === 'unknown' ? (
           <>
-            <Card style={{ gap: space[3] }}>
-              <Text variant="label">What is sent</Text>
-              <Text variant="label" tone="muted">Your rides with their routes, your trips and your to-dos. They are stored on Myto Moto&apos;s servers, tied to your account, so another phone of yours can show them.</Text>
-              <Text variant="label">What stays on this phone</Text>
-              <Text variant="label" tone="muted">Photos, voice notes, documents, licence, medical details and backups. Nothing else is read.</Text>
-              <Text variant="label">Your control</Text>
-              <Text variant="label" tone="muted">{`Up to ${SYNC_LIMITS.maxRides} rides and ${SYNC_LIMITS.maxTrackTotalBytes / MB} MB of routes. Turn sync off any time, and delete your copy from here. Deleting your account deletes it too.`}</Text>
+            <Button label="Try again" onPress={() => { setError(undefined); void reload(); }} />
+            {sync.enabled ? turnOff : null}
+          </>
+        ) : null}
+
+        {view === 'finish-setup' ? (
+          <>
+            <Card><Text variant="label">{pending?.kind === 'code' ? 'Your new recovery code is not saved yet. Your old one still works.' : 'Sync is almost set up. Save your recovery code to finish. Nothing has been sent yet.'}</Text></Card>
+            <Button label="Show recovery code" onPress={() => router.push('/sync/recovery')} />
+            <Button variant="soft" label="Cancel this setup" disabled={task.busy} onPress={() => act(discardPending)} />
+          </>
+        ) : null}
+
+        {view === 'no-copy' ? (
+          <>
+            <SyncProblems />
+            <Card>
+              <Stack gap={3}>
+                <Text variant="label">Only you can read it</Text>
+                <Text variant="label" tone="muted">Everything is encrypted on this phone with a passphrase you choose. We cannot read it.</Text>
+                <Text variant="label">What syncs</Text>
+                <Text variant="label" tone="muted">Rides, trips, to-dos, journal notes, your bike, document and emergency details, and settings.</Text>
+                <Text variant="label">What stays on this phone</Text>
+                <Text variant="label" tone="muted">Backups. Photos, voice notes and document photos too, unless you switch them on after setting up.</Text>
+              </Stack>
             </Card>
-            <Button label="Turn on sync" disabled={busy} onPress={() => void run(enableSync, 'Could not turn on sync. Try again.')} />
+            <Button label="Set up sync" disabled={task.busy} onPress={setUp} />
           </>
-        ) : (
+        ) : null}
+
+        {view === 'update-old' && token ? (
           <>
-            <SectionTitle first>Status</SectionTitle>
-            <ListCard>
-              <Row label="Last synced" value={ago(s.lastSyncedAt)} chevron={false} />
-              <Row label="Waiting to sync" value={String(waiting)} chevron={false} />
-              {usage ? <Row label="Rides in the cloud" value={`${usage.rides} of ${usage.maxRides}`} sub={`${(usage.trackBytes / MB).toFixed(1)} of ${usage.maxTrackBytes / MB} MB of routes`} chevron={false} /> : null}
-            </ListCard>
-            {s.blocked === 'quota' ? <Text variant="label" tone="stop">{`Your cloud copy is full (${SYNC_LIMITS.maxRides} rides). Delete rides you no longer need and the rest will follow.`}</Text> : null}
-            {s.skipped > 0 ? <Text variant="label" tone="muted">{`${s.skipped} item${s.skipped === 1 ? ' is' : 's are'} too large to sync and stay on this phone.`}</Text> : null}
-            {s.lastError ? <Text variant="label" tone="stop">{s.lastError}</Text> : null}
-            <Button variant="soft" label={busy ? 'Syncing…' : 'Sync now'} disabled={busy} onPress={() => void run(syncNow, 'Sync failed. Try again.')} />
+            <Card>
+              <Stack gap={3}>
+                <Text variant="bodyMedium">Update your sync</Text>
+                <Text variant="label" tone="muted">Your synced rides, trips and to-dos are not encrypted yet. Choose a passphrase so only you can read them. Sync keeps working until you do.</Text>
+                <Text variant="label" tone="muted">Your other phones will then ask for that passphrase.</Text>
+              </Stack>
+            </Card>
+            <Button label="Update your sync" disabled={task.busy} onPress={setUp} />
+            <SyncStatus token={token} old />
+            <SyncProblems />
+            {syncButton}
             <SectionTitle>Turn off</SectionTitle>
-            <Button variant="soft" label="Turn off sync" disabled={busy} onPress={() => void run(() => disableSync({ eraseCloud: false }), 'Could not turn off sync.')} />
-            <Button variant="danger" label="Delete my cloud copy" disabled={busy} onPress={() => void run(() => disableSync({ eraseCloud: true }), 'Could not delete your cloud copy. Check your connection and try again.')} />
-            <Text variant="label" tone="muted">Your phones keep their own rides, trips and to-dos either way.</Text>
+            {turnOff}
+            {deleteCopy}
+            {kept}
           </>
-        )}
-        {note ? <Text variant="label" tone="stop">{note}</Text> : null}
-        {!s.enabled ? <Button variant="soft" label="Back" onPress={() => router.back()} /> : null}
-      </View>
+        ) : null}
+
+        {view === 'locked' ? (
+          <>
+            <Card><Text variant="label">Your cloud copy is locked on this phone. Unlock it with your passphrase or recovery code.</Text></Card>
+            <SyncProblems />
+            <Button label="Unlock" disabled={task.busy} onPress={() => router.push('/sync/unlock')} />
+            {sync.enabled ? turnOff : null}
+            <SectionTitle>Lost both?</SectionTitle>
+            <Button variant="danger" label="Start a new cloud copy" disabled={task.busy} onPress={() => setConfirm('fresh')} />
+          </>
+        ) : null}
+
+        {view === 'off' ? (
+          <>
+            <Text variant="label" tone="muted">Sync is off on this phone. Your cloud copy is still there.</Text>
+            <SyncProblems />
+            <Button label="Turn on sync" disabled={task.busy} onPress={() => act(turnOnSync)} />
+            <SectionTitle>Delete</SectionTitle>
+            {deleteCopy}
+            {kept}
+          </>
+        ) : null}
+
+        {view === 'on' && token ? (
+          <>
+            <SyncStatus token={token} />
+            <SyncProblems />
+            {pending?.kind === 'code' ? <Text variant="label" tone="muted">Your new recovery code is not active yet. Keep the old one until it is.</Text> : null}
+            {syncButton}
+            <SectionTitle>Your key</SectionTitle>
+            <ListCard>
+              <Row label="Passphrase and recovery code" sub="Change either one" onPress={() => router.push('/sync/change')} />
+            </ListCard>
+            <MediaSync token={token} />
+            <SectionTitle>Turn off</SectionTitle>
+            {turnOff}
+            {deleteCopy}
+            {kept}
+          </>
+        ) : null}
+
+        {task.error ?? error ? <Text variant="label" tone="stop">{task.error ?? error}</Text> : null}
+      </Stack>
     </Screen>
   );
 }

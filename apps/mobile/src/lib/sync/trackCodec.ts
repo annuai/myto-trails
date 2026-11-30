@@ -26,7 +26,8 @@ export function encodeTrack(points: LatLng[], breaks: number[] = []): Uint8Array
     t: (() => { let last = 0; return t.map((x) => { if (x === null) return null; const d = x - last; last = x; return d; }); })(),
     ele: opt(points.map((p) => p.ele), 10), speed: opt(points.map((p) => p.speed), 100), acc: opt(points.map((p) => p.acc), 10), breaks,
   };
-  return gzipSync(strToU8(JSON.stringify(cols)), { level: 6 });
+  // mtime 0: gzip stamps the time otherwise, and encrypted sync names a file by its bytes, so one track would be uploaded again and again.
+  return gzipSync(strToU8(JSON.stringify(cols)), { level: 6, mtime: 0 });
 }
 
 /** Unpacks bytes made by encodeTrack. */

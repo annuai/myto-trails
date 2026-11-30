@@ -13,11 +13,11 @@ export default function BackupAndSync() {
   return (
     <Screen>
       <BackHeader title="You" />
-      <PageTitle sub="A file you keep, or the same rides, trips and to-dos on every phone you sign in on.">Backup & Sync</PageTitle>
+      <PageTitle sub="A file you keep, or the same things on every phone you sign in on.">Backup & Sync</PageTitle>
       <ListCard>
         <Row icon={Upload} label="Export my data" sub="One encrypted file you keep" onPress={() => router.push('/backup/export')} />
         <Row icon={Download} label="Import data" sub="From a Myto Moto backup file" onPress={() => router.push('/backup/import')} />
-        <Row icon={Cloud} label="Sync across phones" sub={sync.enabled ? (sync.lastError ?? (waiting > 0 ? `Waiting to sync: ${waiting}` : 'Up to date')) : 'Rides, trips and to-dos on every phone you sign in on'} value={sync.enabled ? 'On' : 'Off'} onPress={() => router.push('/sync')} />
+        <Row icon={Cloud} label="Sync across phones" sub={sync.enabled ? (sync.lastError ?? (!sync.v2 && !sync.migration ? 'Update your sync to encrypt it' : waiting > 0 ? `Waiting to sync: ${waiting}` : 'Up to date')) : 'Rides, trips and more on every phone you sign in on'} value={sync.enabled ? 'On' : 'Off'} onPress={() => router.push('/sync')} />
       </ListCard>
     </Screen>
   );

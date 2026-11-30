@@ -2,6 +2,8 @@
 
 Status: Phase 1 of the Rider OS change ([ADR 0008](adr/0008-rider-os-change-and-reversibility.md)). Everything here is on the phone; nothing is synced to the server.
 
+A waypoint may carry `stopId` and `leg` (arrived, skipped, reopened): what happened to a trip day's place. Day progress is derived from these, so keep them wherever rides are stored or copied (journal columns `stop_id`, `leg`; [design](superpowers/specs/2026-11-28-trip-day-legs-design.md)).
+
 ## The id
 
 A ride gets its `rideId` **when recording starts** (`recorderCore.start`). It is written into the crash-safe journal (`meta.ride_id` in `myto-ride-journal.db`) so it survives a kill and is restored by `recover()`. When the ride is saved, it becomes `Ride.id` (`finishCore` passes it to `addRide`). A recording from before ride ids has none, and `addRide` makes one as before.

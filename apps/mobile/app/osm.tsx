@@ -26,7 +26,8 @@ export default function OsmSettings() {
     const r = await connectOsm();
     setBusy(false);
     if (!r.ok) return setProblem(r.error);
-    useOsm.getState().setConnected(await hasOsmToken());
+    // Only a token known to be missing counts as not connected; undefined means it could not be read just now (see hasOsmToken).
+    useOsm.getState().setConnected((await hasOsmToken()) !== false);
     void shareQueued();
   };
   const disconnect = async () => { await disconnectOsm(); useOsm.getState().setConnected(false); };

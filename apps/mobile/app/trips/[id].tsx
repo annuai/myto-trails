@@ -7,10 +7,12 @@ import { AlarmCard } from '@/features/alarm/AlarmCard';
 import { GroupSheet } from '@/features/GroupSheet';
 import { PlanTripSheet } from '@/features/trip/PlanTripSheet';
 import { startTodaysRide, startTrip } from '@/features/trip/startTrip';
-import { TrailPickerSheet } from '@/features/trip/TrailPickerSheet';
-import { TripDayFields, trailRoute } from '@/features/trip/TripDayFields';
+import { TripDayFields } from '@/features/trip/TripDayFields';
 import { TripDaySheet } from '@/features/trip/TripDaySheet';
-import { dayIndexOn, dayDate, expiringBefore, lastDate, rangeText, startTimeText, tripStatus, whenText } from '@/lib/tripPlan';
+import { TripDaySheets } from '@/features/trip/TripDaySheets';
+import { useDayEditor } from '@/features/trip/useDayEditor';
+import { dayIndexOn, dayDate, dayTrail, expiringBefore, lastDate, rangeText, startTimeText, tripStatus, whenText } from '@/lib/tripPlan';
+import { daySummary } from '@/lib/tripDayView';
 import { addDays, formatDate, formatShort, todayISO } from '@/lib/dates';
 import { suggestProducts } from '@/lib/shop';
 import { tripDays, tripTotals } from '@/lib/trips';
@@ -33,7 +35,7 @@ import { Screen } from '@/ui/Screen';
 import { Stat } from '@/ui/Stat';
 import { Text } from '@/ui/Text';
 
-/** One trip: when it starts and how long, a route for each day, the pack list (to-dos due on the start date), and the rides recorded on it. */
+/** One trip: when it starts and how long, the places for each day, the pack list (to-dos due on the start date), and the rides recorded on it. */
 export default function TripDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -45,10 +47,11 @@ export default function TripDetail() {
   const [editing, setEditing] = useState(false);
   const [dayOpen, setDayOpen] = useState<number | null>(null);
   const [groupOpen, setGroupOpen] = useState(false);
-  const [picking, setPicking] = useState(false);
+  /** A one-day trip's places are edited on this page. */
+  const editor = useDayEditor(trip?.id, trip?.days?.[0]?.id);
   if (!trip) return <Screen><BackHeader title="Trips" /><Text>Trip not found.</Text></Screen>;
 
-  /** A trip of one day has no "Day 1": what a day holds is shown on this page, and its places are destinations. */
+  /** A trip of one day has no "Day 1": what a day holds is shown on this page. */
   const single = (trip.days?.length ?? 1) === 1;
   const today = todayISO();
   const status = tripStatus(trip, today);
@@ -62,10 +65,10 @@ export default function TripDetail() {
   const gear = trip.startDate && status !== 'done' ? suggestProducts({ days: trip.days?.length ?? 1 }) : undefined;
 
   return (
-    <Screen overlay={<>
+    <Screen scrollEnabled={!editor.dragging} overlay={<>
       <PlanTripSheet key={trip.id + (editing ? 'e' : '')} open={editing} trip={trip} onClose={() => setEditing(false)} />
       <TripDaySheet trip={trip} index={dayOpen} onClose={() => setDayOpen(null)} />
-      <TrailPickerSheet open={picking} onClose={() => setPicking(false)} onPick={(t) => { const d = trip.days?.[0]; if (d) useTrips.getState().setDay(trip.id, d.id, { route: trailRoute(t) }); }} />
+      {trip.startDate && single ? <TripDaySheets trip={trip} index={0} editor={editor} /> : null}
       <GroupSheet open={groupOpen} onClose={() => setGroupOpen(false)} defaultName={trip.name} />
     </>}>
       <BackHeader title="Trips" right={trip.startDate ? <IconButton icon={Pencil} label="Change the trip" onPress={() => setEditing(true)} plain /> : undefined} />
@@ -74,7 +77,7 @@ export default function TripDetail() {
       {status === 'ready' ? (
         <View style={{ gap: space[3] }}>
           <Button big variant="accent" icon={Play} label="Start trip" onPress={() => startTrip(trip.id, router)} />
-          <Text variant="label" tone="muted">It records from here and follows today&apos;s route. You can also start later in the day.</Text>
+          <Text variant="label" tone="muted">It records from here and follows today&apos;s trail, if it has one. You can also start later in the day.</Text>
         </View>
       ) : status === 'active' ? (
         <View style={{ gap: space[3] }}>
@@ -105,17 +108,20 @@ export default function TripDetail() {
         <>
           <SectionTitle>{formatDate(trip.startDate)}</SectionTitle>
           <View style={{ gap: space[3] }}>
-            <TripDayFields trip={trip} index={0} single onChooseTrail={() => setPicking(true)} />
+            <TripDayFields trip={trip} index={0} single editor={editor} />
           </View>
         </>
       ) : trip.startDate ? (
         <>
           <SectionTitle>Days</SectionTitle>
           <ListCard>
-            {(trip.days ?? []).map((d, i) => (
-              <Row key={d.id} icon={RouteIcon} label={`Day ${i + 1} · ${formatDate(dayDate(trip.startDate!, i))}`} sub={[d.route?.name, d.stops?.length ? `${d.stops.length} ${d.stops.length === 1 ? 'stop' : 'stops'}` : undefined, d.note].filter(Boolean).join(' · ') || 'Add a route'}
-                right={d.route?.kind === 'trail' ? <StatusChip status={d.route.status} label={d.route.statusLabel} /> : undefined} onPress={() => setDayOpen(i)} />
-            ))}
+            {(trip.days ?? []).map((d, i) => {
+              const trail = dayTrail(d);
+              return (
+                <Row key={d.id} icon={RouteIcon} label={`Day ${i + 1} · ${formatDate(dayDate(trip.startDate!, i))}`} sub={daySummary(d)}
+                  right={trail ? <StatusChip status={trail.status} label={trail.statusLabel} /> : undefined} onPress={() => setDayOpen(i)} />
+              );
+            })}
           </ListCard>
         </>
       ) : null}
@@ -168,7 +174,7 @@ export default function TripDetail() {
       ) : null}
 
       {trip.startDate && status !== 'done' ? <View style={{ marginTop: space[6] }}><Button variant="soft" icon={Users} label="Ride this together" onPress={() => setGroupOpen(true)} /><Text variant="caption" tone="muted" style={{ marginTop: space[2] }}>Starts a group ride named after this trip, with a code and link to invite riders. Positions are shared only while you ride.</Text></View> : null}
-      {trip.startDate ? <View style={{ marginTop: space[6] }}><Button variant="soft" icon={Copy} label="Plan this trip again" onPress={() => { const copy = useTrips.getState().duplicate(trip.id, addDays(todayISO(), 7)); if (copy) router.push(`/trips/${copy}`); }} /><Text variant="caption" tone="muted" style={{ marginTop: space[2] }}>Makes a copy a week from today with the same days, stops and pack list. Change the date with the pencil.</Text></View> : null}
+      {trip.startDate ? <View style={{ marginTop: space[6] }}><Button variant="soft" icon={Copy} label="Plan this trip again" onPress={() => { const copy = useTrips.getState().duplicate(trip.id, addDays(todayISO(), 7)); if (copy) router.push(`/trips/${copy}`); }} /><Text variant="caption" tone="muted" style={{ marginTop: space[2] }}>Makes a copy a week from today with the same days, places and pack list. Change the date with the pencil.</Text></View> : null}
       <View style={{ marginTop: space[8] }}><Button variant="danger" icon={Trash2} label="Delete this trip" onPress={() => { useTrips.getState().remove(trip.id); goBack(router, '/trips'); }} /></View>
     </Screen>
   );

@@ -54,7 +54,7 @@ export default function RideJournal() {
       </Sheet>
     </>}>
       <BackHeader title="Journal" right={<IconButton icon={Pencil} label="Rename journal" onPress={() => { setDraft(titles[rideKey] ?? title); setRenaming(true); }} plain />} />
-      <PageTitle sub={`${journalDate(rideKey)}. Kept on this phone only.`}>{title}</PageTitle>
+      <PageTitle sub={`${journalDate(rideKey)}. Kept on this phone, and synced only if you turn that on.`}>{title}</PageTitle>
       <View style={{ gap: space[3] }}>
         <Button icon={PenLine} label="Write a note" onPress={() => setNote(true)} />
         <Button variant="soft" icon={a.recording ? Square : Mic} label={a.recording ? `Stop recording ${mmss(a.seconds)}` : 'Record a voice note'} onPress={() => void a.toggleVoice()} />

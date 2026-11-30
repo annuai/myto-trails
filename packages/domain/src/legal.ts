@@ -125,23 +125,48 @@ export const legalDocs: Record<LegalSlug, LegalDoc> = {
   privacy: {
     slug: "privacy",
     title: "Privacy",
-    updated: UPDATED,
+    updated: "28 November 2026",
     draft: true,
     sections: [
       {
-        blocks: [p("Your rides stay on your phone, unless you turn on ride comparison (below). We keep only what the website and the community features need, and this page says exactly what that is.")],
+        blocks: [p("Your rides stay on your phone, unless you turn on Sync or ride comparison (both below). We keep only what the website and the community features need, and this page says exactly what that is.")],
       },
       {
         heading: "What stays on your device",
         blocks: [
           ul(
-            ["Your ride log and recorded tracks (unless you turn on ride comparison, below, which uploads a small summary of each ride, never the track)."],
-            ["Your ride journal: notes, photos and voice notes."],
+            ["Your ride log and recorded tracks (unless you turn on Sync, below, or ride comparison, below, which uploads a small summary of each ride, never the track)."],
+            ["Your ride journal: notes, photos and voice notes (unless you turn on Sync, below, which syncs the notes, and photo sync, which syncs the photos and voice notes)."],
             ["Your to-dos and reminders."],
-            ["Your documents, document photos and emergency contacts."],
+            ["Your trip plans and the places on them, with the names you give them."],
+            ["Your documents, document photos and emergency contacts (unless you turn on Sync, below; document photos travel only with photo sync)."],
             ["Backups you export, which are one encrypted file only you hold."],
           ),
-          p('Apart from ride comparison (below), none of this is sent to us. You can erase it in the app under You, "Erase all my data". If you choose to submit a ride as a trail, that submission is sent to us, including the route and the times you rode it (see below).'),
+          p('Apart from Sync and ride comparison (both below), none of this is sent to us. You can erase it in the app under You, "Erase all my data". If you choose to submit a ride as a trail, that submission is sent to us, including the route and the times you rode it (see below). The names of your trip places are left out of it.'),
+        ],
+      },
+      {
+        heading: "Syncing between your phones",
+        blocks: [
+          p("Sync is off until you turn it on (under You, \"Backup & Sync\"). When it is on, a copy of your rides with their routes, your trips with their places, your to-dos, journal notes, fuel prices, bike, Home and Work, settings, badges, and your licence, vehicle, medical, emergency contact and document details is kept in your account on our servers so that your other phones get them. Backups are not synced."),
+          p("Photos, voice notes and document photos are synced only if you also turn on \"Sync photos and voice notes\" on the Sync screen. It is off until you do, on each phone separately, and can be limited to Wi-Fi. They are encrypted on your phone in the same way as everything else, large photos are sent as a smaller copy, and the originals stay on your phone. There is room for 100 MB per rider."),
+          p("The copy is end-to-end encrypted: it is locked on your phone with a key that only your passphrase or your recovery code opens. We store that key only in its locked form, and we never receive your passphrase or recovery code, so we cannot read what you sync. Choose a passphrase that is hard to guess."),
+          p("What we can still see:"),
+          ul(
+            ["which kinds of item you sync (for example rides, to-dos or medical details) and how many of each;"],
+            ["the size of each item and of each route, photo and voice file;"],
+            ["when items were sent, changed or deleted;"],
+            ["an identifier for each of your phones that syncs, and which phone sent each item."],
+          ),
+          p("When you delete a synced item, we keep its encrypted copy, and any photo or voice file with it, for 30 days and then remove them. Turning photo sync off stops sending and fetching; files already sent stay in your cloud copy. You can delete the whole cloud copy on the Sync screen at any time, and \"Erase all my data\" (while online) or deleting your account removes it too."),
+          p("If you lose both your passphrase and your recovery code, nobody can open the cloud copy, including us. Only the cloud copy is lost: what is on your phones stays, and you can start a new copy."),
+          p("If you turned Sync on in an earlier version of the app: until you update it by choosing a passphrase, your synced rides, trips and to-dos are not end-to-end encrypted, and we could read them. After you do, and everything has moved to the encrypted copy, the old copy stops being used and is deleted about 7 days later."),
+        ],
+      },
+      {
+        heading: "Motion and activity",
+        blocks: [
+          p("The app uses your phone's motion sensors during a ride, and while an unfinished ride waits to be saved, to tell riding from standing still and walking. If you allow motion and activity access, it also reads your step count and the phone's own estimate of whether you are still, walking or in a vehicle, including the last few minutes of it. This is processed on your phone and is never uploaded or stored. The one exception is a developer motion trace, off unless you turn it on: it keeps the latest ride's motion readings and positions on your phone, and they leave it only if you share the file."),
         ],
       },
       {
@@ -156,7 +181,7 @@ export const legalDocs: Record<LegalSlug, LegalDoc> = {
             ["Your rider profile choices: whether you are listed publicly, your short bio, and, if you choose to say so, that you ride as a woman (used only to join women-only clubs, never shown)."],
             ["A scrambled (hashed) form of your network address and device, used to limit abuse, keep you signed in, and keep a record of moderator actions."],
           ),
-          p("We do not store your precise location. Location data is removed from the photo copies shown on the site. We keep your original upload privately, so it still contains whatever your camera recorded."),
+          p("Apart from what is inside a synced copy, and the trails and files you send us, we do not store your precise location. Location data is removed from the photo copies shown on the site. We keep your original upload privately, so it still contains whatever your camera recorded."),
         ],
       },
       {
@@ -169,6 +194,18 @@ export const legalDocs: Record<LegalSlug, LegalDoc> = {
         heading: "Your location",
         blocks: [
           p('"Near me" uses your approximate position, rounded to about 1 km, only to find trails close to you. On the website it sits in a short-lived cookie that expires after 30 minutes. We do not save it to your account or our logs. The clock in the website footer shows the time where you are; its place name comes from the approximate location your hosting provider reports for that request, or from your browser\'s time zone, and we do not store it.'),
+        ],
+      },
+      {
+        heading: "Place search and directions",
+        blocks: [
+          p("These go from the app straight to free services built on OpenStreetMap data, which see your network address and what is listed here. When you search for a place, what you type and the position the search starts from (the place on the map you are working with, your location, or your Home) go to Photon, run by komoot. For directions, the start (often where you are), any places on the way and the destination go to routing servers at openstreetmap.de, run by FOSSGIS; the app also asks for the roads between a trip day's places when you start it. Where a region you downloaded can work out a route on the phone, that request is not sent. To show road distances to trails near you, your position and the trail starts go to project-osrm.org or openstreetmap.de."),
+        ],
+      },
+      {
+        heading: "Route links from older versions",
+        blocks: [
+          p("Earlier versions of the app could share a route or a ride as a link. New links can no longer be made. A link made before holds the route's name, line and named points on our servers, and anyone who has the link can see them until you stop it in the app under You, Privacy, or delete your account."),
         ],
       },
       {
@@ -203,7 +240,7 @@ export const legalDocs: Record<LegalSlug, LegalDoc> = {
           ul(
             ["Vercel hosts the website and its service."],
             ["Supabase hosts our database."],
-            ["Cloudflare R2 stores photos and GPX files."],
+            ["Cloudflare R2 stores photos, GPX files and synced ride routes, trip lines, photos and voice notes."],
             ["Resend sends your sign-in email links."],
             ["PostHog (in the EU) receives the anonymous usage statistics and website recordings described above."],
             ["OpenStreetMap supplies the map tiles and MapLibre's font server supplies map lettering. They see which map area your device asks for."],

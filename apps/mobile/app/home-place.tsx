@@ -4,7 +4,7 @@ import * as Location from 'expo-location';
 import { canEnableAutoEnd, canUseCurrentLocation, currentLocationLabel, isFreshFix, type LocationPermission } from '@/features/home/homePlace';
 import { searchPlaces, type Place, type PlaceResults } from '@/lib/placeSearch';
 import { searchCentre, type SearchScope } from '@/lib/placeScope';
-import { placeSub } from '@/features/route/PlaceSearch';
+import { placeSub } from '@/features/place/PlaceSearch';
 import { useCompanion } from '@/store/companion';
 import { useLocation } from '@/store/location';
 import { usePlaces, type PlaceKind } from '@/store/places';

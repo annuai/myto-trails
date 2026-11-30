@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["RideActivityModule"] },
+  "android": { "modules": ["expo.modules.rideactivity.RideActivityModule"] }
+}

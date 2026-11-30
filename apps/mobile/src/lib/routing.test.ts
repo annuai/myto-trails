@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchWithTimeout, motorcycleCosting, osrmUrl, parseOsrm, parseTrip, parseValhalla, retryable, route, valhallaBody, DEFAULT_PREFS } from './routing';
+import { decodePolyline, fetchWithTimeout, motorcycleCosting, osrmUrl, parseOsrm, parseTrip, parseValhalla, retryable, route, valhallaBody, DEFAULT_PREFS } from './routing';
 
 /** Google's polyline encoding at 6 places. */
 const enc = (pts: [number, number][]) => {
@@ -132,4 +132,12 @@ describe('route on the phone', () => {
     await route({ stops: [A, B], heading: 90, alternates: 2 }, undefined, vi.fn(), async (_s, body) => { sent = body; return answer; });
     expect(JSON.parse(sent)).toEqual(valhallaBody({ stops: [A, B], heading: 90, alternates: 2 }));
   });
+});
+
+describe('decodePolyline', () => {
+  it('decodes the worked example from the format\'s documentation', () => {
+    const r = decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@', 5);
+    expect(r).toEqual([{ lat: 38.5, lng: -120.2 }, { lat: 40.7, lng: -120.95 }, { lat: 43.252, lng: -126.453 }]);
+  });
+  it('gives nothing for an empty string', () => { expect(decodePolyline('')).toEqual([]); });
 });

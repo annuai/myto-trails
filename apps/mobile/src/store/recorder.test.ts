@@ -365,3 +365,36 @@ describe('live top speed', () => {
     expect(rec.getState().maxKmh).toBeLessThan(40);
     expect(rec.getState().maxKmh).toBeGreaterThan(30);  });
 });
+
+describe('leg records on a ride', () => {
+  const leg = { name: 'Coorg', lat: 13, lng: 77.6, stopId: 's1', leg: 'arrived' as const };
+  it('keeps a leg record on disk, so a recovered ride still knows the places it reached', async () => {
+    const j = createMemoryJournal();
+    const first = createRecorder(j);
+    await first.getState().start('gps');
+    await first.getState().ingest(pt(0, 0));
+    await first.getState().addLegWaypoint(leg);
+    expect(first.getState().waypoints).toEqual([leg]);
+    const second = createRecorder(j);
+    await second.getState().recover();
+    expect(second.getState().waypoints).toEqual([leg]);
+  });
+  it('is ignored when nothing is recording', async () => {
+    const rec = createRecorder(createMemoryJournal());
+    await rec.getState().addLegWaypoint(leg);
+    expect(rec.getState().waypoints).toEqual([]);
+  });
+  it('is neither counted in a waypoint name nor retyped as the waypoint the rider just dropped', async () => {
+    const j = createMemoryJournal();
+    const rec = createRecorder(j);
+    await rec.getState().start('gps');
+    await rec.getState().ingest(pt(0, 0));
+    await rec.getState().addLegWaypoint(leg);
+    await rec.getState().addWaypoint();
+    expect(rec.getState().waypoints[1]!.name).toBe('Waypoint 1');
+    await rec.getState().addLegWaypoint({ ...leg, stopId: 's2' });
+    await rec.getState().retypeLastWaypoint('fuel');
+    expect(rec.getState().waypoints.map((w) => w.name)).toEqual(['Coorg', 'Fuel 1', 'Coorg']);
+    expect((await j.read())!.waypoints.map((w) => w.kind)).toEqual([undefined, 'fuel', undefined]);
+  });
+});

@@ -4,14 +4,19 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { uid } from '@/lib/id';
 import type { LatLng } from '@/lib/geo';
+import type { LegMark } from '@/lib/legs';
 import { withCorrectTopSpeeds } from '@/lib/fixTopSpeeds';
 import { newestFirst } from '@/lib/ridesOrder';
 import { withoutSampleRide } from '@/lib/sim';
 import type { WaypointKind } from '@/lib/waypointKinds';
-import { storage } from './persist';
+import { bigStorage } from './persist';
+import { noteRemoved } from './syncLocal';
 
-/** A named stop on a ride. */
-export type Waypoint = { name: string; lat: number; lng: number; kind?: WaypointKind };
+/**
+ * A named stop on a ride. One with a `stopId` records what happened to a trip day's place (`leg`): a day's progress is derived from these
+ * (lib/legs `dayProgress`), so they must travel with the ride.
+ */
+export type Waypoint = { name: string; lat: number; lng: number; kind?: WaypointKind; stopId?: string; leg?: LegMark };
 export type SubmissionState = { /** `queued`: waiting for a signal. `failed`: the site refused it, see `error`. */ status: 'submitted' | 'queued' | 'failed'; error?: string; at: number; trailName: string; slug: string; clientId: string; /** What the moderators did with it, as last fetched. */ outcome?: { status: string; feedback?: string; checkedAt: number } };
 
 /** A recorded ride: its details, route, stops and where it stands for review. */
@@ -45,7 +50,7 @@ export const useRides = create<State>()(
     (set) => ({
       rides: [],
       addRide: (r, given) => { const id = given ?? uid(); set((s) => ({ rides: [{ ...r, id }, ...s.rides] })); return id; },
-      removeRide: (id) => set((s) => ({ rides: s.rides.filter((r) => r.id !== id) })),
+      removeRide: (id) => { noteRemoved('ride', [id]); set((s) => ({ rides: s.rides.filter((r) => r.id !== id) })); },
       renameRide: (id, name) => { const n = name.replace(/\s+/g, ' ').trim().slice(0, 80); if (n) set((s) => ({ rides: s.rides.map((r) => (r.id === id ? { ...r, name: n, updatedAt: Date.now() } : r)) })); },
       setOutcome: (id, o) => set((s) => ({ rides: s.rides.map((r) => (r.id === id && r.submission ? { ...r, submission: { ...r.submission, outcome: { ...o, checkedAt: Date.now() } } } : r)) })),
       markConditionAsked: (id) => set((s) => ({ rides: s.rides.map((r) => (r.id === id ? { ...r, conditionAsked: true } : r)) })),
@@ -57,7 +62,7 @@ export const useRides = create<State>()(
     // Version 4: top speeds are worked out again: a stop of over a minute used to throw away every speed before it, so a ride left recording read 0.
     // Version 5: the list is put back in date order: rides pulled by a sync used to be added on top, whatever their date.
     {
-      name: 'myto-rides', storage, version: 5,
+      name: 'myto-rides', storage: bigStorage, version: 5,
       migrate: (state, from) => {
         let rides = (state as { rides?: Ride[] }).rides ?? [];
         if (from < 4) rides = withCorrectTopSpeeds(rides);

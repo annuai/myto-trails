@@ -90,6 +90,50 @@ describe("privacy claims match the code", () => {
     expect(text).toContain("ride as a woman");
   });
 
+  it("says motion data stays on the phone, apart from a trace the rider turns on", () => {
+    const motion = legalDocs.privacy.sections.find((s) => s.heading === "Motion and activity");
+    const said = docText({ ...legalDocs.privacy, sections: [motion!] });
+    expect(said).toContain("processed on your phone and is never uploaded or stored");
+    expect(said).toContain("developer motion trace, off unless you turn it on");
+  });
+
+  it("says trip places stay on the phone unless Sync is on", () => {
+    expect(text).toContain("Your trip plans and the places on them");
+    expect(text).toContain("Sync is off until you turn it on");
+  });
+
+  it("says synced data is end-to-end encrypted, what the server still sees, how long deletes are kept and what losing the secrets costs", () => {
+    const said = docText({ ...legalDocs.privacy, sections: [legalDocs.privacy.sections.find((s) => s.heading === "Syncing between your phones")!] });
+    expect(said).toContain("end-to-end encrypted");
+    expect(said).toContain("we cannot read what you sync");
+    for (const seen of ["which kinds of item", "how many", "size", "when items were", "identifier for each of your phones"]) expect(said).toContain(seen);
+    expect(said).toContain("30 days");
+    expect(said).toContain("Only the cloud copy is lost");
+    expect(said).toContain("until you update it by choosing a passphrase");
+    expect(said).toContain("not end-to-end encrypted");
+    expect(said).toContain("Backups are not synced");
+    expect(said).toContain("synced only if you also turn on");
+    expect(said).toContain("off until you do, on each phone separately");
+    expect(said).toContain("100 MB");
+    expect(said).toContain("files already sent stay in your cloud copy");
+  });
+
+  it("says what place search and directions send, and to whom", () => {
+    const places = legalDocs.privacy.sections.find((s) => s.heading === "Place search and directions");
+    const said = docText({ ...legalDocs.privacy, sections: [places!] });
+    expect(said).toContain("what you type");
+    expect(said).toContain("Photon");
+    expect(said).toContain("openstreetmap.de");
+    expect(said).toContain("project-osrm.org");
+    expect(said).toContain("downloaded");
+  });
+
+  it("says route links made by older versions stay readable until stopped, and that no new ones are made", () => {
+    expect(text).toContain("can no longer be made");
+    expect(text).toContain("anyone who has the link");
+    expect(text).toContain("until you stop it");
+  });
+
   it("names the map providers", () => {
     expect(text).toContain("OpenStreetMap");
     expect(text).toContain("MapLibre");
@@ -100,9 +144,9 @@ describe("privacy claims match the code", () => {
     expect(text).toContain("record of moderator actions");
   });
 
-  it("the on-device list does not claim nothing is sent, since ride comparison uploads summaries", () => {
+  it("the on-device list does not claim nothing is sent, since ride comparison and Sync upload data", () => {
     expect(text).not.toContain("None of this is sent to us.");
-    expect(text).toContain("Apart from ride comparison (below), none of this is sent to us.");
+    expect(text).toContain("Apart from Sync and ride comparison (both below), none of this is sent to us.");
   });
 });
 

@@ -10,7 +10,8 @@ export const localPeriod = (t: number): string => localDay(t).slice(0, 7);
 
 /** The coarse cell a ride started in, from its first waypoint. Undefined when there is none. */
 export function cellOfRide(r: Ride): string | undefined {
-  const w = r.waypoints[0];
+  // Not a leg record (it has a `stopId`): those mark a trip's places, and must not make a ride with no waypoint of the rider's summarisable.
+  const w = r.waypoints.find((x) => !x.stopId);
   return w ? cellOf(w.lat, w.lng) : undefined;
 }
 

@@ -4,8 +4,11 @@ import { newestFirst } from '@/lib/ridesOrder';
 import { useRides, type Ride } from '@/store/rides';
 import { useTodos } from '@/store/todos';
 import { useTrips, type Trip } from '@/store/trips';
+import { removalsOf } from '@/store/syncLocal';
 import type { Todo } from '@/lib/todos';
 import type { LatLng } from '@/lib/geo';
+import { legacyRoutesSeen } from '@/lib/legacyRoutes';
+import { normalizeTrip } from '@/lib/tripMigrate';
 
 const clean = <T extends Record<string, unknown>>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 
@@ -23,6 +26,7 @@ function buildRide(cur: Ride | undefined, id: string, data: Record<string, unkno
 /** How sync reads and writes rides. Sample rides are not synced. */
 export const ridesAdapter: Adapter = {
   kind: 'ride',
+  ...removalsOf('ride'),
   list: () => useRides.getState().rides.filter((r) => !r.sample).map(rideItem),
   get: (id) => { const r = useRides.getState().rides.find((x) => x.id === id); return r && !r.sample ? rideItem(r) : undefined; },
   put(id, data, updatedAt, extra) {
@@ -61,6 +65,7 @@ const todoItem = (t: Todo): Item => { const { id, updatedAt, ...data } = t; retu
 /** How sync reads and writes to-dos. */
 export const todosAdapter: Adapter = {
   kind: 'todo',
+  ...removalsOf('todo'),
   list: () => useTodos.getState().todos.map(todoItem),
   get: (id) => { const t = useTodos.getState().todos.find((x) => x.id === id); return t ? todoItem(t) : undefined; },
   put(id, data, updatedAt) {
@@ -78,21 +83,25 @@ export const todosAdapter: Adapter = {
 };
 
 const tripItem = (t: Trip): Item => { const { id, ...data } = t; return { id, data: clean(data) }; };
+// A phone on an older app still sends days with a `route`, so every arriving trip is brought to today's shape before it is stored.
+// Missing trail starts are filled at the next app start: the trail store would pull the API client into this module.
+const buildTrip = (id: string, data: Record<string, unknown>): Trip => normalizeTrip({ ...data, id } as unknown as Trip, legacyRoutesSeen());
 /** How sync reads and writes trips. */
 export const tripsAdapter: Adapter = {
   kind: 'trip',
+  ...removalsOf('trip'),
   list: () => useTrips.getState().trips.map(tripItem),
   get: (id) => { const t = useTrips.getState().trips.find((x) => x.id === id); return t ? tripItem(t) : undefined; },
   put(id, data) {
-    const next = { ...data, id } as unknown as Trip;
+    const next = buildTrip(id, data);
     useTrips.setState((s) => ({ trips: s.trips.some((t) => t.id === id) ? s.trips.map((t) => (t.id === id ? next : t)) : [next, ...s.trips] }));
   },
   remove: (id) => useTrips.setState((s) => ({ trips: s.trips.filter((t) => t.id !== id) })),
   applyMany: (ops) => useTrips.setState((s) => {
     const { gone, puts } = split(ops);
     const seen = new Set<string>();
-    const kept = s.trips.filter((t) => !gone.has(t.id)).map((t) => { const o = puts.get(t.id); if (!o) return t; seen.add(t.id); return { ...o.data, id: t.id } as unknown as Trip; });
-    const added = [...puts.values()].filter((o) => !seen.has(o.id)).map((o) => ({ ...o.data, id: o.id }) as unknown as Trip);
+    const kept = s.trips.filter((t) => !gone.has(t.id)).map((t) => { const o = puts.get(t.id); if (!o) return t; seen.add(t.id); return buildTrip(t.id, o.data); });
+    const added = [...puts.values()].filter((o) => !seen.has(o.id)).map((o) => buildTrip(o.id, o.data));
     return { trips: [...added, ...kept] };
   }),
 };

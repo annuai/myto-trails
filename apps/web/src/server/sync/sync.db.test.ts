@@ -30,6 +30,19 @@ describe("sync", () => {
     expect(got.changes).toEqual([expect.objectContaining({ kind: "ride", id: "r1", data: { name: "Ghat run" }, deleted: false, hasTrack: false })]);
   });
 
+  it("pages through more changes than one page holds, all written within the cursor's overlap", async () => {
+    const u = await makeUser(db.sql, { name: "Ira" }); const storage = new MemoryStorageProvider();
+    await pushChanges(db.sql, storage, { userId: u, deviceId: A, changes: Array.from({ length: 7 }, (_, i) => ride(`r${i}`, 1, null)) });
+    const seen = new Set<string>();
+    let since: Date | null = null, more = true;
+    for (let page = 0; more && page < 10; page++) {
+      const r: Awaited<ReturnType<typeof pullChanges>> = await pullChanges(db.sql, { userId: u, deviceId: B, since, kinds: ["ride"], limit: 3 });
+      for (const c of r.changes) seen.add(c.id);
+      since = new Date(r.cursor); more = r.more;
+    }
+    expect([more, seen.size]).toEqual([false, 7]);
+  });
+
   it("is safe to repeat: a retried push changes nothing", async () => {
     const u = await makeUser(db.sql, { name: "Ben" }); const storage = new MemoryStorageProvider();
     await pushChanges(db.sql, storage, { userId: u, deviceId: A, changes: [ride("r1", 1, null)] });

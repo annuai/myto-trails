@@ -13,7 +13,9 @@ import { probeAfterMs, shouldProbe } from '@/lib/gpsHealth';
 import { PROFILE_OPTIONS } from '@/lib/recordingProfile';
 import { probePosition } from '@/lib/gpsProbe';
 import { startShakeSensor } from '@/lib/shakeSensor';
+import { startActivity } from '@/lib/osActivity';
 import { traceBegin, traceEnd } from '@/lib/motionTraceFile';
+import { watchUnfinishedRide } from '@/lib/unfinishedRideMotion';
 import { useCrash } from '@/store/crash';
 import { useMotion } from '@/store/motion';
 import { useRecorder } from '@/store/recorder';
@@ -38,6 +40,12 @@ export function RecorderHost() {
     const { source: src, elapsedMs } = useRecorder.getState();
     if (src === 'sim' && simClock.current === 0) simClock.current = Math.floor(elapsedMs(Date.now()) / 1000);
   }, [status]);
+  // An unfinished ride keeps typing shut until the bike is known to stand, so motion has to be watched for it too.
+  useEffect(() => watchUnfinishedRide(), []);
+  // What the detector has learnt lasts the whole ride. Forgetting it at each pause left a moving bike "unknown", which a pause lets type.
+  useEffect(() => {
+    if (status === 'running') return () => useMotion.getState().reset();
+  }, [status, source]);
   useEffect(() => {
     if (status !== 'running') return;
     const { ingest, setBackgrounded } = useRecorder.getState();
@@ -59,7 +67,7 @@ export function RecorderHost() {
         const heard = useSimRide.getState().noisy ? noisyFix(p, Math.random) : p;
         if (heard && !useRecorder.getState().paused) void ingest({ ...p, ...heard });
       }, 1000);
-      return () => { clearInterval(id); useMotion.getState().reset(); };
+      return () => clearInterval(id);
     }
     // A browser tab that goes to the background stops recording; keeping the screen awake helps while it is on screen.
     if (Platform.OS === 'web') void activateKeepAwakeAsync(KEEP_AWAKE).catch(() => undefined);
@@ -69,9 +77,11 @@ export function RecorderHost() {
     const unsubMotion = useLocation.subscribe((s, prev) => { const f = s.fix; if (f && f !== prev.fix) { useMotion.getState().feed({ t: f.t, lat: f.lat, lng: f.lng, speed: f.speed, acc: f.accuracy }); if (f.speed != null && f.speed >= 0) useCrash.getState().feed({ k: 'gps', t: f.t, kmh: f.speed * 3.6 }); } });
     const tick = setInterval(() => { useMotion.getState().refresh(Date.now()); useCrash.getState().feed({ k: 'tick', t: Date.now() }); }, 1000);
     // The phone's shaking tells riding from standing when GPS is poor, and walking from riding.
-    const stopShake = startShakeSensor((t, vib, stepHz, peak) => { useMotion.getState().feedShake(t, vib, stepHz); useCrash.getState().feed({ k: 'window', t, peak, stepHz }); }, (t) => useMotion.getState().feedOs(t, 'walking'));
+    const stopShake = startShakeSensor((t, vib, stepHz, peak) => { useMotion.getState().feedShake(t, vib, stepHz); useCrash.getState().feed({ k: 'window', t, peak, stepHz }); }, (t) => useMotion.getState().feedSteps(t));
+    // The phone's own activity recognition, where the rider allows it: a stop at a light is seen sooner.
+    const stopActivity = startActivity((r) => useMotion.getState().feedOs(r));
     traceBegin();
-    const stopMotion = () => { unsubMotion(); clearInterval(tick); stopShake(); traceEnd(); useMotion.getState().reset(); useCrash.getState().resetDetector(); };
+    const stopMotion = () => { unsubMotion(); clearInterval(tick); stopShake(); stopActivity(); traceEnd(); useCrash.getState().resetDetector(); };
     let cancelled = false;
     let unsub: (() => void) | undefined;
     // On Android the location service stays up while paused or resumed (ingest drops the points while paused) and stops only when the ride ends. Without it the phone may end the app in the background, and the Resume button on the notification then has nothing to answer it.

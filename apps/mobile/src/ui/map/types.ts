@@ -18,7 +18,11 @@ export type OsmMapProps = {
   trackBreaks?: number[];
   /** Where the rider is now. */
   position?: LatLng;
+  /** How far off `position` may be, in metres, from a real GPS fix. While it is poor a ring that wide is drawn round the rider. */
+  accuracy?: number;
   waypoints?: LatLng[];
+  /** Called with the place in `waypoints` of the one the rider pressed. The press then counts for nothing else (not `onTap`). */
+  onWaypoint?: (index: number) => void;
   /** Called with the spot the rider tapped, for building a route. */
   onTap?: (p: LatLng) => void;
   /** The other riders of a group ride. */
@@ -39,7 +43,7 @@ export type OsmMapProps = {
   pickFrom?: LatLng;
   /** Called with the middle of the map when it stops moving. */
   onCenter?: (p: LatLng) => void;
-  /** Draw an arrow for the way the rider faces instead of a dot, once a `heading` is known. It points at the heading whatever the map's own turn. */
+  /** Draw an arrow for the way the rider faces instead of a dot, once a `heading` is known. It points at the heading whatever the map's own turn. With `follow`, the map also tilts (unless the rider picked flat) and offers the 2D / 3D button (see canTilt). */
   pointer?: boolean;
   /** The heading the arrow shows, close to the truth. The map turns to `heading`, which follows it a little behind, so the arrow swings into a corner first. */
   arrowHeading?: number;
@@ -50,7 +54,8 @@ export type OsmMapProps = {
   /** Turn the map so this bearing (degrees, 0 is north) points up. Only with `follow`; left as is when undefined. */
   heading?: number;
   /** Pixels at the top, bottom and left of the view that things floating over the map cover. The camera keeps the rider in the clear part between them, and the map's own buttons and credit sit above the bottom one. */
-  covered?: { top: number; bottom: number; left?: number };
+  /** `topRight` is how far down the top right corner is covered: the map's compass goes below it. */
+  covered?: { top: number; bottom: number; left?: number; topRight?: number };
   /** Called with true while the list of riders in a tapped badge is open, and false when it closes: the screen hides what floats over the map so the list is not covered. */
   onPicker?: (open: boolean) => void;
   /** Shows an enlarge button at the top right; it is called when pressed. */

@@ -3,7 +3,7 @@
 import type { Todo } from '../todos';
 import type { DocPhoto } from '../localMedia/types';
 import type { JournalEntry } from '../journalEntries';
-import type { MyRoute } from '@/store/myRoutes';
+import type { LegacyRoute } from '@/lib/tripMigrate';
 import type { FuelSetting } from '@/lib/fuelCost';
 import type { Ride } from '@/store/rides';
 import type { Trip } from '@/store/trips';
@@ -33,8 +33,9 @@ export type Snapshot = {
   journal: JournalEntry[];
   /** Titles the rider gave journals, by journal key. Backups made before titles existed have none. */
   journalTitles?: Record<number, string>;
-  /** Routes the rider built or imported, and trips of several days. Backups made before they existed have none. */
-  routes?: MyRoute[];
+  /** Saved routes, in older backups only: read to convert their trips, never written (`lib/tripMigrate`). */
+  routes?: LegacyRoute[];
+  /** Trips. Backups made before they existed have none. */
   trips?: Trip[];
   /** Mileage and petrol price by date, for the fuel logs. Backups made before they existed have none. */
   fuel?: FuelSetting[];

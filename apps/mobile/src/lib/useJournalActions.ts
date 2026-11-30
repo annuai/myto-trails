@@ -1,19 +1,17 @@
 import { useEffect, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { uid } from './id';
-import { canTypeNow } from './typingGate';
+import { useCanType } from './useCanType';
 import { applyFilm, hasOriginal, mediaUri, originalUri, savePhoto } from './journalMedia';
 import type { JournalEntry } from './journalEntries';
 import type { FilmLook } from './filmLook';
 import { useJournal } from '@/store/journal';
-import { useMotion } from '@/store/motion';
-import { useRecorder } from '@/store/recorder';
 import { useVoice } from '@/store/voice';
 import { nowMs } from '@/lib/clock';
 
 /**
  * Add a note, a voice note or a photo to one ride's journal. Voice and photos are always available. Typing is allowed
- * while no ride is recording, or while the vehicle is reliably stopped (lib/motion); when unsure it stays locked.
+ * when lib/typingGate says so (useCanType).
  */
 export function useJournalActions(rideKey: number) {
   const recording = useVoice((v) => v.recording);
@@ -22,15 +20,12 @@ export function useJournalActions(rideKey: number) {
   const [, tick] = useState(0);
   useEffect(() => { if (!recording) return; const id = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(id); }, [recording]);
   const add = useJournal((s) => s.add);
-  const riding = useRecorder((s) => s.status === 'running');
-  const unfinished = useRecorder((s) => s.recoverable !== null);
-  const stopped = useMotion((s) => s.stopped);
   const [problem, setProblem] = useState<string>();
   /** A photo just taken or picked, waiting in the Film step, or a saved photo being re-filmed. */
   const [film, setFilm] = useState<{ source: string; entry?: JournalEntry; look?: FilmLook } | null>(null);
   /** The in-app camera is open. */
   const [cameraOpen, setCameraOpen] = useState(false);
-  const canType = canTypeNow({ riding, unfinished, stopped });
+  const canType = useCanType();
 
   const addNote = (text: string) => {
     const t = text.trim();

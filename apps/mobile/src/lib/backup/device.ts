@@ -6,7 +6,9 @@ import { commitStaged as commitJournalMedia, discardStaged as discardJournalMedi
 import { withCorrectTopSpeeds } from '../fixTopSpeeds';
 import { useJournal } from '@/store/journal';
 import { useProfile } from '@/store/profile';
-import { useMyRoutes } from '@/store/myRoutes';
+import { useLegacyLinks } from '@/store/legacySharedLinks';
+import { sharedLinksOf } from '@/lib/tripMigrate';
+import { incomingTrip } from '@/lib/tripMigrate.run';
 import { useFuel } from '@/store/fuel';
 import { useRides } from '@/store/rides';
 import { useTrips } from '@/store/trips';
@@ -22,7 +24,7 @@ export function currentSnapshot(): Snapshot {
   const { licence, vehicle, contacts, medical, photos } = useProfile.getState();
   const { home, work, endStrikes } = usePlaces.getState();
   const { autoEnd, batterySaver } = useCompanion.getState();
-  return { places: { home, work, endStrikes }, rideSwitches: { autoEnd, batterySaver }, licence, vehicle, contacts, medical, photos, todos: useTodos.getState().todos, rides: useRides.getState().rides, journal: useJournal.getState().entries, journalTitles: useJournal.getState().titles, routes: useMyRoutes.getState().routes, trips: useTrips.getState().trips, fuel: useFuel.getState().history };
+  return { places: { home, work, endStrikes }, rideSwitches: { autoEnd, batterySaver }, licence, vehicle, contacts, medical, photos, todos: useTodos.getState().todos, rides: useRides.getState().rides, journal: useJournal.getState().entries, journalTitles: useJournal.getState().titles, trips: useTrips.getState().trips, fuel: useFuel.getState().history };
 }
 
 /** How a backup reads this phone's data and restores it: the profile, to-dos, rides and the rest. */
@@ -33,9 +35,9 @@ export const phoneTarget: Target = {
     useTodos.setState({ todos: s.todos });
     useRides.setState({ rides: withCorrectTopSpeeds(s.rides) });
     useJournal.getState().restore(s.journal, s.journalTitles);
-    // A backup made before routes and trips existed leaves the phone's own alone.
-    if (s.routes) useMyRoutes.setState({ routes: s.routes });
-    if (s.trips) useTrips.setState({ trips: s.trips });
+    // A backup made before trips existed leaves the phone's own alone. An older one's route days are converted with the routes it carries.
+    if (s.trips) useTrips.setState({ trips: s.trips.map((t) => incomingTrip(t, s.routes)) });
+    if (s.routes) useLegacyLinks.getState().add(sharedLinksOf(s.routes));
     if (s.fuel) useFuel.getState().restore(s.fuel);
     // Nor does one made before Home, Work and the ride switches were backed up.
     if (s.places) usePlaces.setState({ home: s.places.home, work: s.places.work, endStrikes: s.places.endStrikes });

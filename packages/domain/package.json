@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./fixit-seed": "./src/fixitContent.ts"
+    "./fixit-seed": "./src/fixitContent.ts",
+    "./sync-memory-server": "./src/sync/memoryServer.ts"
   },
   "scripts": {
     "test": "vitest run",

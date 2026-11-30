@@ -18,6 +18,7 @@ import { CompanionHost } from '@/CompanionHost';
 import { NudgeHost } from '@/NudgeHost';
 import { PillionHost } from '@/PillionHost';
 import { AutoEndHost } from '@/AutoEndHost';
+import { LegHost } from '@/LegHost';
 import { MarkHost } from '@/MarkHost';
 import { PhotoOutboxHost } from '@/PhotoOutboxHost';
 import { SyncHost } from '@/SyncHost';
@@ -32,6 +33,7 @@ import { QuickWidgetHost } from '@/QuickWidgetHost';
 import { RideNotificationHost } from '@/RideNotificationHost';
 import { VoiceHost } from '@/VoiceHost';
 import { runRideIdMigration } from '@/lib/rideIdMigration.run';
+import { finishTripMigration } from '@/lib/tripMigrate.run';
 import { startCachePersistence } from '@/api/cachePersist.run';
 import { installOfflineRouting } from '@/lib/offlineRouting';
 import { startCrashReporting, withCrashReporting } from '@/lib/crashReporting';
@@ -64,6 +66,7 @@ function Root() {
     return () => document.removeEventListener('contextmenu', noMenu);
   }, []);
   useEffect(() => { void runRideIdMigration().catch(() => undefined); }, []);
+  useEffect(() => { void finishTripMigration().catch(() => undefined); }, []);
   useEffect(() => { void startCachePersistence(); }, []);
   useEffect(() => { void installOfflineRouting(); }, []);
   // Download the Fix it guides while there is a signal, so they are on the phone when there is not one.
@@ -90,6 +93,7 @@ function Root() {
       <SyncHost />
       <NudgeHost />
       <AutoEndHost />
+      <LegHost />
       <ResumeHost />
       <RideNotificationHost />
       <QuickWidgetHost />

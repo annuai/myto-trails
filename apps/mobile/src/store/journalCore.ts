@@ -3,6 +3,8 @@ import type { JournalEntry, JournalKind } from '@/lib/journalEntries';
 
 /** What the store needs from the file side, so it can be tested without a phone. */
 export type JournalMediaOps = { remove: (id: string, kind: Exclude<JournalKind, 'note'>) => void; removeAll: () => void };
+/** Told what the rider removed, before it goes, so sync believes it (store/syncLocal `noteRemoved`). */
+export type JournalRemoved = (collection: 'journal_entry' | 'journal_title', ids: string[]) => void;
 
 /** The journal entries and the titles riders gave their journals. */
 export type JournalState = {
@@ -29,7 +31,7 @@ export type JournalState = {
 const without = (t: Record<number, string>, key: number) => Object.fromEntries(Object.entries(t).filter(([k]) => Number(k) !== key));
 
 /** `rideIdFor` finds the ride an entry's `rideKey` belongs to (the one being recorded, or a saved one), so a new entry carries its id. `whereNow` is where the phone is, so a new entry carries its place. */
-export const journalSlice = (media: JournalMediaOps, rideIdFor: (rideKey: number) => string | undefined = () => undefined, whereNow: () => { lat: number; lng: number } | undefined = () => undefined): StateCreator<JournalState> => (set, get) => {
+export const journalSlice = (media: JournalMediaOps, rideIdFor: (rideKey: number) => string | undefined = () => undefined, whereNow: () => { lat: number; lng: number } | undefined = () => undefined, removed: JournalRemoved = () => {}): StateCreator<JournalState> => (set, get) => {
   const drop = (e: JournalEntry) => { if (e.kind !== 'note') media.remove(e.id, e.kind); };
   return {
     entries: [],
@@ -47,9 +49,18 @@ export const journalSlice = (media: JournalMediaOps, rideIdFor: (rideKey: number
       return changed;
     },
     patch: (id, fields) => set((s) => ({ entries: s.entries.map((e) => (e.id === id ? { ...e, ...fields } : e)) })),
-    remove: (id) => { get().entries.filter((e) => e.id === id).forEach(drop); set((s) => ({ entries: s.entries.filter((e) => e.id !== id) })); },
-    removeForRide: (rideKey) => { get().entries.filter((e) => e.rideKey === rideKey).forEach(drop); set((s) => ({ entries: s.entries.filter((e) => e.rideKey !== rideKey), titles: without(s.titles, rideKey) })); },
-    rename: (rideKey, title) => set((s) => ({ titles: title.trim() ? { ...s.titles, [rideKey]: title.trim() } : without(s.titles, rideKey) })),
+    remove: (id) => { get().entries.filter((e) => e.id === id).forEach(drop); removed('journal_entry', [id]); set((s) => ({ entries: s.entries.filter((e) => e.id !== id) })); },
+    removeForRide: (rideKey) => {
+      const going = get().entries.filter((e) => e.rideKey === rideKey);
+      going.forEach(drop);
+      removed('journal_entry', going.map((e) => e.id));
+      removed('journal_title', [String(rideKey)]);
+      set((s) => ({ entries: s.entries.filter((e) => e.rideKey !== rideKey), titles: without(s.titles, rideKey) }));
+    },
+    rename: (rideKey, title) => {
+      if (!title.trim()) removed('journal_title', [String(rideKey)]);
+      set((s) => ({ titles: title.trim() ? { ...s.titles, [rideKey]: title.trim() } : without(s.titles, rideKey) }));
+    },
     wipe: () => { media.removeAll(); set({ entries: [], titles: {} }); },
     restore: (entries, titles = {}) => set({ entries, titles }),
   };

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { CalendarClock } from 'lucide-react-native';
 import { todayISO } from '@/lib/dates';
-import { rangeText, startTimeText, tripStatus, whenText } from '@/lib/tripPlan';
+import { dayTrail, rangeText, startTimeText, tripStatus, whenText } from '@/lib/tripPlan';
 import { useTodos } from '@/store/todos';
 import type { Trip } from '@/store/trips';
 import { space } from '@/theme/tokens';
@@ -23,7 +23,7 @@ export function TripCard({ trip, onOpen, eyebrow: label, dayIndex, footer }: { t
   const status = tripStatus(trip, today);
   const todos = useTodos((s) => s.todos).filter((t) => t.tripId === trip.id);
   const done = todos.filter((t) => t.done).length;
-  const trail = (dayIndex === undefined ? trip.days?.find((d) => d.route?.kind === 'trail') : trip.days?.[dayIndex])?.route;
+  const trail = dayTrail(dayIndex === undefined ? trip.days?.find((d) => dayTrail(d)) : trip.days?.[dayIndex]);
   const eyebrow = label ?? (status === 'active' ? `In progress · ${whenText(trip, today)}` : status === 'ready' ? 'Trip day' : `Next trip · ${whenText(trip, today)}`);
   return (
     <Card style={{ gap: space[4] }}>
@@ -35,7 +35,7 @@ export function TripCard({ trip, onOpen, eyebrow: label, dayIndex, footer }: { t
         <Text variant="hero">{trip.name}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
           <Text variant="data" tone="muted">{rangeText(trip)}{trip.startTime !== undefined ? ` · ${startTimeText(trip.startTime)}` : ''} · {trip.days?.length ?? 1} {(trip.days?.length ?? 1) === 1 ? 'day' : 'days'}</Text>
-          {trail?.kind === 'trail' ? <StatusChip status={trail.status} label={trail.statusLabel} /> : null}
+          {trail ? <StatusChip status={trail.status} label={trail.statusLabel} /> : null}
         </View>
         {todos.length ? (
           <View style={{ gap: space[2] }}>

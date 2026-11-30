@@ -13,7 +13,7 @@ import { useAuth } from '@/store/auth';
 import { useLocation } from '@/store/location';
 import { useDistanceUnit } from '@/store/region';
 import { useTrailStore } from '@/store/trails';
-import { rhythm, space } from '@/theme/tokens';
+import { layout, rhythm, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { NotOpenNotice } from '@/ui/NotOpenNotice';
 import { ChoiceChip } from '@/ui/Chip';
@@ -68,6 +68,8 @@ export default function Trails() {
   const loading = f === 'Saved' ? saved.loading && !saved.data : f === 'Offline' ? false : search.loading && !search.data;
   const error = f === 'Offline' ? undefined : f === 'Saved' ? saved.error : search.error;
 
+  // Two cards a row where both fit, else one: left to the native layout, which turns the screen before the app can redraw.
+  const gridCell = { flexGrow: 1, flexBasis: layout.columnMin };
   return (
     <Screen tabs brand>
       <PageTitle>Trails</PageTitle>
@@ -99,7 +101,9 @@ export default function Trails() {
           ) : null}
           {!loading && !error && list.length === 0 ? <EmptyState icon={Search} pose="map" title={f === 'Offline' ? 'Nothing saved for offline yet' : f === 'Saved' ? 'No saved trails yet' : 'No trails match'} body={f === 'Offline' ? 'Download a trail from its page and it works without signal.' : f === 'Saved' ? 'Tap Save on a trail you want to come back to.' : 'Try another name, or clear the filter.'} /> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[3] }}>
-            {list.map((t, i) => <Reveal key={t.slug} delay={Math.min(i, 8) * 45} style={{ width: landscape ? '48.9%' : '100%' }}><TrailRow trail={toTrailLike(t)} onPress={() => router.push(`/trail/${t.slug}`)} /></Reveal>)}
+            {list.map((t, i) => <Reveal key={t.slug} delay={Math.min(i, 8) * 45} style={gridCell}><TrailRow trail={toTrailLike(t)} onPress={() => router.push(`/trail/${t.slug}`)} /></Reveal>)}
+            {/* An empty cell beside an odd last card, so it does not stretch across both columns. Upright it wraps away unseen. */}
+            {list.length % 2 ? <View style={gridCell} /> : null}
           </View>
         </View>
       )}

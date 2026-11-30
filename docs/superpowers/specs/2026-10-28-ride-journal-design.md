@@ -109,7 +109,7 @@ Why it is hard: phone GPS speed drifts. You have seen about 1 km/h persist after
   - **When the phone reports a speed:** slow means under **2 km/h**; the radius is the fix's accuracy clamped to **8 to 12 m**; accuracy must be **25 m or better**.
   - **When it reports no speed** (iOS sends -1, some Android phones send nothing): the position is all there is, so accuracy must be **10 m or better** and the radius is a fixed **6 m**. Without this, a bike at 20 km/h on a poor fix could read as stopped.
 - **Moving again immediately** on any fix with speed of **6 km/h or more**, or a position outside that radius. Speeds between 2 and 6 km/h change nothing once stopped, which is the hysteresis that stops flicker at a crawl.
-- **Fails safe to moving:** no fix for **5 seconds**, poor accuracy, or no fixes yet all mean "not stopped", so typing stays locked. A ride left unfinished (app killed, waiting to be recovered) also keeps typing locked.
+- **Fails safe to moving:** no fix for **5 seconds**, poor accuracy, or no fixes yet all mean "not stopped", so typing stays locked. A ride left unfinished (app killed, waiting to be recovered) keeps typing locked until the bike is seen to stand: motion is watched for it too (`lib/unfinishedRideMotion`), using only a location permission already given. A paused ride may type unless the detector says it is moving. Typing follows `lib/typingGate`; opening navigation stays looser (any pause opens it).
 - The 1 km/h case: 1 km/h is under 2 km/h, so a parked phone that keeps reporting 1 km/h still becomes Stopped after 8 seconds, and a rider creeping at 3 to 5 km/h is correctly not stopped, whatever speed the phone claims, because the position leaves the small radius within 8 seconds.
 
 **Behaviour:**

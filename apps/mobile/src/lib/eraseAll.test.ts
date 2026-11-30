@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Every other store and service is a stub: this test is about what Erase all leaves behind of Home routing.
-const wiped = vi.hoisted(() => () => ({ getState: () => ({ wipe: () => {}, clear: () => {}, setEnabled: () => {}, routes: [], checkin: null }), setState: () => {} }));
+const wiped = vi.hoisted(() => () => ({ getState: () => ({ wipe: () => {}, clear: () => {}, setEnabled: () => {}, links: [], checkin: null }), setState: () => {} }));
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('expo-location', () => ({}));
 vi.mock('@/store/persist', async () => {
@@ -10,12 +10,16 @@ vi.mock('@/store/persist', async () => {
   return { storage: createJSONStorage(() => ({ getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); }, removeItem: (k: string) => { mem.delete(k); } })) };
 });
 vi.mock('@/api/checkins', () => ({ arriveCheckin: async () => {} }));
-vi.mock('@/api/sharedRoutes', () => ({ deleteSharedRoute: async () => {} }));
+const deleted = vi.hoisted(() => [] as string[]);
+vi.mock('@/api/sharedRoutes', () => ({ deleteSharedRoute: async (_t: string, id: string) => { deleted.push(id); } }));
 vi.mock('@/api/sync', () => ({ eraseCloudCopy: async () => {} }));
-vi.mock('@/store/sync', () => ({ resetSync: () => {} }));
+vi.mock('@/store/syncLocal', () => ({ useSyncLocal: { getState: () => ({ reset: () => {} }) } }));
+vi.mock('@/store/syncKey', () => ({ forgetSync: async () => {} }));
 vi.mock('@/lib/motionTraceFile', () => ({ traceDelete: () => {} }));
 vi.mock('@/lib/backup/device', () => ({ eraseDocumentPhotos: () => {} }));
-vi.mock('@/lib/shareRoute', () => ({ sharedIdOf: (u: string) => u }));
+// The old saved routes, still on a phone where no start could move them: one holds a link nothing else lists.
+const erasedRoutes = vi.hoisted(() => vi.fn(async () => [{ id: 'r1', name: 'A to B', sharedUrl: 'https://x.test/route/from-routes' }]));
+vi.mock('@/lib/legacyRoutes', () => ({ eraseLegacyRoutes: erasedRoutes }));
 vi.mock('@/lib/signIn', () => ({ signOut: async () => {} }));
 vi.mock('@/store/companion', () => ({ useCompanion: wiped() }));
 vi.mock('@/store/crash', () => ({ useCrash: wiped() }));
@@ -26,7 +30,10 @@ vi.mock('@/store/fuel', () => ({ useFuel: wiped() }));
 vi.mock('@/store/journal', () => ({ useJournal: wiped() }));
 vi.mock('@/store/marks', () => ({ useMarks: wiped() }));
 vi.mock('@/store/seen', () => ({ useSeen: wiped() }));
-vi.mock('@/store/myRoutes', () => ({ useMyRoutes: wiped() }));
+// A link restored from an old backup is listed here with no saved route behind it.
+vi.mock('@/store/legacySharedLinks', () => ({ useLegacyLinks: { getState: () => ({ links: [{ id: 'from-backup' }], wipe: () => {} }) } }));
+vi.mock('@/store/legs', () => ({ useLegs: wiped() }));
+vi.mock('@/store/legDirections', () => ({ useLegDirections: wiped() }));
 vi.mock('@/store/notifications', () => ({ useNotifications: wiped() }));
 vi.mock('@/store/profile', () => ({ useProfile: wiped() }));
 vi.mock('@/store/region', () => ({ useRegion: wiped() }));
@@ -54,6 +61,12 @@ describe('eraseEverything', () => {
     expect(p.home).toBeUndefined();
     expect(p.work).toBeUndefined();
     expect(p.endStrikes).toEqual({ home: 0, work: 0 });
+  });
+
+  it('stops every shared link, listed or only in the old saved routes, and deletes those routes', async () => {
+    eraseEverything('tok');
+    await vi.waitFor(() => expect(deleted).toEqual(['from-backup', 'from-routes']));
+    expect(erasedRoutes).toHaveBeenCalled();
   });
 
   it('forgets the Ride home dismissals', () => {

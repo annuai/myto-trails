@@ -17,7 +17,7 @@ export function traceBegin() { lines = []; flushedAt = Date.now(); }
 /** Called with each piece of evidence and the detector's answer; a no-op unless the rider turned traces on. */
 export function traceLog(e: Evidence, after: Fusion) {
   if (Platform.OS === 'web' || !useTraceSetting.getState().on || e.k === 'tick') return;
-  lines.push({ ...e, state: after.state, conf: Math.round(after.confidence * 100) / 100 });
+  lines.push({ ...e, state: after.state, sure: Math.round(after.confidence * 100) / 100 });
   if (Date.now() - flushedAt >= FLUSH_MS) traceEnd();
 }
 

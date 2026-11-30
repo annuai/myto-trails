@@ -217,6 +217,14 @@ describe('journal in the backup', () => {
     const back = await openAll(await file(s));
     expect(back.journal.map((e) => e.id)).toEqual(['n1', 'ph1', 'v1']);
   });
+  it('keeps an entry and a document whose file is still only in the cloud, so a restore does not delete them', async () => {
+    const s = snapshot({ journal: [...entries, { id: 'cloud', rideKey: 100, at: 4, kind: 'photo' as const, text: 'there', mediaBlob: 'A'.repeat(26) }], photos: [{ id: 'far', docKind: 'rc' as const, width: 1, height: 1, addedAt: 1, mediaBlob: 'B'.repeat(26) }] });
+    const p = phone(snapshot({}));
+    await applyBackup(await open(await file(s)), 'replace', p.target);
+    expect(p.state.snap.journal.map((e) => e.id)).toContain('cloud');
+    expect(p.state.snap.photos.map((x) => x.id)).toEqual(['far']);
+    expect(p.state.jfolder.has('photo:cloud')).toBe(false);
+  });
   it('replace brings back the journal and its files and drops the journal that was on the phone', async () => {
     const p = phone(snapshot({ journal: [{ id: 'old', rideKey: 5, at: 1, kind: 'note', text: 'x' }] }));
     p.state.jfolder.set('photo:oldphoto', 'x');

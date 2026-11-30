@@ -1,6 +1,6 @@
 # Route planning: design
 
-Status: **built, not yet committed, not run on a device.** Scope: `apps/mobile` only. No server work, no new database table.
+Status: **superseded** by [places per trip day](2026-11-28-trip-day-legs-design.md): the Route screen, route builder and saved routes are removed. History only. Earlier status: built, not yet committed, not run on a device. Scope: `apps/mobile` only. No server work, no new database table.
 
 ## 1. What it does
 

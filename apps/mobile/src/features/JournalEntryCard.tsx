@@ -2,7 +2,8 @@ import { Image, View } from 'react-native';
 import { Pause, Play, Share2, SlidersHorizontal, Trash2 } from 'lucide-react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import type { JournalEntry } from '@/lib/journalEntries';
-import { hasOriginal, mediaUri } from '@/lib/journalMedia';
+import { hasMedia, hasOriginal, mediaUri } from '@/lib/journalMedia';
+import { useMediaQueue } from '@/store/mediaQueue';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { IconButton } from '@/ui/IconButton';
@@ -34,8 +35,12 @@ const FALLBACK_RATIO = 4 / 3;
 
 /** One journal entry (note, voice note or photo) with its delete, film look and share actions. */
 export function JournalEntryCard({ entry, onDelete, onFilm, onShare }: { entry: JournalEntry; onDelete: () => void; onFilm?: () => void; onShare?: () => void }) {
+  // A file fetched from the cloud changes no entry: this is what draws it when it arrives.
+  const arrived = useMediaQueue((s) => s.items[`journal_entry:${entry.id}`]?.stamp);
+  // An entry can come from another phone before its file does.
+  const here = entry.kind === 'note' || hasMedia(entry.id, entry.kind);
   // A photo whose look was applied but whose original is gone (a restored backup) cannot be re-filmed.
-  const canFilm = !!onFilm && (!entry.look || hasOriginal(entry.id));
+  const canFilm = here && !!onFilm && (!entry.look || hasOriginal(entry.id));
   const ratio = entry.width && entry.height ? entry.width / entry.height : FALLBACK_RATIO;
   return (
     <Card style={{ gap: space[3] }}>
@@ -43,14 +48,15 @@ export function JournalEntryCard({ entry, onDelete, onFilm, onShare }: { entry: 
         <Text variant="label" tone="muted">{timeOf(entry.at)} · {entry.kind === 'note' ? 'Note' : entry.kind === 'voice' ? 'Voice' : 'Photo'}</Text>
         <IconButton icon={Trash2} label="Delete this entry" onPress={onDelete} plain tone="muted" />
       </View>
-      {entry.kind === 'photo' ? <Image source={{ uri: mediaUri(entry.id, 'photo') }} accessibilityLabel={entry.text || 'Ride photo'} style={{ width: '100%', aspectRatio: ratio, borderRadius: radius.control }} resizeMode="cover" /> : null}
-      {entry.kind === 'photo' && (canFilm || onShare) ? (
+      {here ? null : <Text variant="label" tone="muted">{entry.kind === 'photo' ? 'This photo' : 'This voice note'} is not on this phone yet.</Text>}
+      {entry.kind === 'photo' && here ? <Image key={arrived} source={{ uri: mediaUri(entry.id, 'photo') }} accessibilityLabel={entry.text || 'Ride photo'} style={{ width: '100%', aspectRatio: ratio, borderRadius: radius.control }} resizeMode="cover" /> : null}
+      {entry.kind === 'photo' && here && (canFilm || onShare) ? (
         <View style={{ flexDirection: 'row', gap: space[3] }}>
           {canFilm ? <Button variant="soft" onCard icon={SlidersHorizontal} label={entry.look ? 'Change film' : 'Film'} flex onPress={onFilm} /> : null}
           {onShare ? <Button variant="soft" onCard icon={Share2} label="Share" flex onPress={onShare} /> : null}
         </View>
       ) : null}
-      {entry.kind === 'voice' ? <VoiceRow entry={entry} /> : null}
+      {entry.kind === 'voice' && here ? <VoiceRow key={arrived} entry={entry} /> : null}
       {entry.text ? <Text variant="body">{entry.text}</Text> : null}
     </Card>
   );

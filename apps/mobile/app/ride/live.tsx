@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { rideLocationAccess } from '@/lib/backgroundLocation';
 import { ALWAYS_CHOICE } from '@/lib/locationWords';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
@@ -10,6 +10,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Camera, Eye, EyeOff, Flag, Megaphone, Mic, Minus, Pause, PenLine, Play, Search, Square, Siren, Users } from 'lucide-react-native';
 import { RideDestinationSheet } from '@/features/ride/RideDestinationSheet';
+import { useRideRotation } from '@/features/ride/useRideRotation';
 import { CheckinSheet } from '@/features/CheckinSheet';
 import { DocumentsSheet } from '@/features/DocumentsSheet';
 import { Compass } from '@/ui/Compass';
@@ -33,13 +34,18 @@ import { RiderSheet } from '@/features/group/RiderSheet';
 import { GroupRail, ResumeGuidance, StatsStrip, TurnCard } from '@/features/ride/LiveHud';
 import { useSpeedTicks } from '@/features/ride/useSpeedTicks';
 import { useDirections } from '@/features/ride/useDirections';
+import { LegPlacesSheet, LegPromptCard } from '@/features/ride/LegPrompt';
+import { useLegGuidance } from '@/features/ride/useLegGuidance';
+import { fallbackFor } from '@/lib/legDirections';
+import { ownWaypoints } from '@/lib/legs';
+import { useLegs } from '@/store/legs';
 import { useVoiceGuidance } from '@/features/ride/useVoiceGuidance';
 import { useStatusSince } from '@/features/ride/useStatusSince';
 import { useSmoothedRide } from '@/features/ride/useSmoothedRide';
 import { fromDirections, fromTrail, type Instruction } from '@/lib/guidance';
 import { SIM_GROUP_ID, SIM_ROUTE } from '@/lib/groupSim';
 import { useSimRide } from '@/store/simRide';
-import { useGuideTarget } from '@/store/guideTarget';
+import { legsAside, useGuideTarget } from '@/store/guideTarget';
 import { useDestinationNotice } from '@/store/destinationNotice';
 import { roadToward } from '@/lib/guideRoad';
 import { sayAloud } from '@/features/ride/sayAloud';
@@ -51,7 +57,6 @@ import { useLead } from '@/store/lead';
 import { useCanNavigate } from '@/features/group/useCanNavigate';
 import { riderSlots, riderTiles, sortRiders } from '@/lib/groupCore';
 import { useCompanion } from '@/store/companion';
-import { useMyRoutes } from '@/store/myRoutes';
 import { ChoiceChip } from '@/ui/Chip';
 import { useJournalActions } from '@/lib/useJournalActions';
 import { Banner } from '@/ui/Banner';
@@ -75,6 +80,7 @@ import { Screen } from '@/ui/Screen';
 import { useLayout } from '@/ui/useLayout';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
+import { TurnCover } from '@/ui/TurnCover';
 import { Icon } from '@/ui/Icon';
 import { IconButton } from '@/ui/IconButton';
 import { fixed, layout, radius, size, space } from '@/theme/tokens';
@@ -93,15 +99,17 @@ function LiveBody() {
   const r = useRecorder();
   const emergency = useEmergency();
   const planned = useTrailStore((s) => s.nextTrip);
-  const trailLine = useRouteLine(planned?.slug);
-  // A route the rider built or imported wins over a published trail's line.
-  const mine = useMyRoutes((s) => s.routes.find((x) => x.id === s.followId));
+  // A ride with legs follows a line only once its start is reached and the rider says so (or does not say no); the planned trail then
+  // plays no part.
+  const legs = useLegGuidance(planned?.slug);
+  const trailLine = useRouteLine(legs.active ? legs.trailSlug ?? legs.fallback?.slug : planned?.slug);
   const group = useCompanion((s) => s.group);
   const simGroup = group?.id === SIM_GROUP_ID;
   // A simulated group rides the real road to a trail when one was found (guided by its own turns), else the built-in test loop.
   const mapDebug = useSimRide((s) => s.mapDebug);
   const simRoad = useSimRide((s) => (simGroup ? s.ride : undefined));
-  const routeLine = simGroup ? (simRoad ? undefined : SIM_ROUTE) : mine?.points ?? trailLine;
+  const routeLine = simGroup ? (simRoad ? undefined : SIM_ROUTE) : legs.gpx ?? trailLine;
+  const lineKey = legs.active ? legs.lineId ?? legs.fallback?.id : planned?.slug;
   const checkin = useCompanion((s) => s.checkin);
   const live = useCompanion((s) => s.live);
   const canNavigate = useCanNavigate();
@@ -136,7 +144,10 @@ function LiveBody() {
   const rescueSpot = useMemo(() => (rescue && rescueLat != null && rescueLng != null ? { lat: rescueLat, lng: rescueLng, name: rescue.name } : undefined), [rescue?.name, rescueLat, rescueLng]); // eslint-disable-line react-hooks/exhaustive-deps -- keyed on the rescued rider's name and position, not on objects rebuilt at every update
   const target = rescueSpot ?? baseTarget;
   const regroup = useMemo(() => (live.regroup ? { lat: live.regroup.lat, lng: live.regroup.lng, name: live.regroup.note ?? undefined } : undefined), [live.regroup]);
-  const destination = target ?? regroup;
+  const destination = target ?? legs.target ?? regroup;
+  /** "Another place" was tapped: the list of the day's places is wanted. */
+  const [placesOpen, setPlacesOpen] = useState(false);
+  const closePlaces = useCallback(() => setPlacesOpen(false), []);
   const pauseTarget = useGuideTarget.getState().pause;
   const paused = useGuideTarget((s) => s.paused);
   // After "Stop guiding": a way back to the directions (nothing is guided to, and no rescue is on).
@@ -182,6 +193,8 @@ function LiveBody() {
   const [quiet, setQuiet] = useState(false);
   /** Sideways, how wide the column of turn card and numbers over the left of the map is. */
   const [sideW, setSideW] = useState(0);
+  /** How tall the round buttons in the map's top right corner are, so the map's compass goes below them. */
+  const [cornerH, setCornerH] = useState(0);
   /** The list of riders in a tapped map badge is open: the turn card steps aside so it is not covered. */
   const [picking, setPicking] = useState(false);
   const follow = useRef(startReroute);
@@ -204,13 +217,24 @@ function LiveBody() {
   const trail = useMemo(() => (routeLine ? prepareTrail(routeLine) : undefined), [routeLine]);
   const guideState = useRef(startGuide);
   const [guide, setGuide] = useState<Guide>();
+  /** The route the guide state belongs to: a day's line changes mid-ride, and the next one starts from its own start. */
+  const guidedKey = useRef(lineKey);
   useEffect(() => {
+    if (guidedKey.current !== lineKey) {
+      guidedKey.current = lineKey; guideState.current = startGuide; follow.current = startReroute;
+      setGuide(undefined); setOff(false); setRejoinTo(undefined);
+    }
     if (!trail || !last || r.paused) return;
     const before = guideState.current.phase;
     const g = stepGuide(guideState.current, trail, last);
     guideState.current = g.state;
     setGuide(g.guide);
-    if (g.state.phase === 'finished' && before !== 'finished') Vibration.vibrate([0, 300, 150, 300]);
+    if (g.state.phase === 'finished' && before !== 'finished') {
+      Vibration.vibrate([0, 300, 150, 300]);
+      // The day moves on to its next place. Said here, as the card for the line goes away with it.
+      if (legs.lineId) { sayAloud('You reached the end of the route.'); useLegs.getState().lineDone(); return; }
+      if (legs.fallback) { sayAloud('You reached the end of the route.'); useLegs.getState().trailRidden(legs.fallback.id); return; }
+    }
     if (before === 'to_start' && g.state.phase === 'on_trail') { buzz.confirm(); sayAloud('At the start. Following the trail.'); }
     if (g.state.phase !== 'on_trail') { follow.current = startReroute; prevSpot.current = last; setOff(false); setRejoinTo(undefined); return; }
     // Off the trail is decided by lib/reroute: how far is "off" follows the GPS and the speed, and the wrong way is noticed within seconds.
@@ -218,23 +242,28 @@ function LiveBody() {
     const step = stepReroute(follow.current, { now: Date.now(), distM: g.guide.offM, accM: fix?.accuracy ?? undefined, speedMps, headingDeg: course, routeDeg: routeBearing(trail.line, { segment: g.state.segment }), stepM: prevSpot.current ? haversine(prevSpot.current, last) : 0 });
     prevSpot.current = last;
     follow.current = step.state;
-    if (step.wentOff && !target) { setOff(true); setRejoinTo(rejoinTarget(trail, g.guide.alongM, speedMps)); Vibration.vibrate([0, 400, 200, 400]); }
+    // A trail drawn while a leg guides elsewhere is not being followed, so leaving it is not "off route".
+    if (step.wentOff && !target && !legs.target) { setOff(true); setRejoinTo(rejoinTarget(trail, g.guide.alongM, speedMps)); Vibration.vibrate([0, 400, 200, 400]); }
     if (step.backOn) { setOff(false); setRejoinTo(undefined); }
-  }, [last?.lat, last?.lng]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once per new GPS fix; everything else it reads is current at that moment
+  }, [last?.lat, last?.lng, lineKey, !!trail]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once per new GPS fix, and when the route changes or arrives; everything else it reads is current at that moment
   // What to tell the rider next. A route in hand is followed by its own bends; before its start, and with no route, the road to a place is asked for.
   const start = routeLine?.[0];
   const toStart = !!routeLine && guide?.phase === 'to_start';
   // A place the rider chose overrides the trail (it stays on the map); "Stop guiding" goes back to rejoining it.
   const rejoining = !rescueSpot && !simRoad && !target && !!routeLine && !toStart && !!rejoinTo;
-  const roadTo = roadToward({ rescue: rescueSpot, target, sim: !!simRoad, trail: !!routeLine, toStart, start, rejoin: rejoinTo, regroup });
-  const { directions, failed: roadFailed, rerouting, rerouted } = useDirections(lastSpot, roadTo, { motion: { accM: fix?.accuracy ?? undefined, speedMps: r.speedKmh / 3.6, headingDeg: course } });
+  const roadTo = roadToward({ rescue: rescueSpot, target, sim: !!simRoad, leg: legs.target, trail: !!routeLine, toStart, start, rejoin: rejoinTo, regroup });
+  /** The road asked for is the leg's: through its pass-through places, with the one kept on the phone when there is no signal. */
+  const legRoad = !!legs.target && roadTo === legs.target;
+  const { directions, failed: roadFailed, rerouting, rerouted } = useDirections(lastSpot, roadTo, { motion: { accM: fix?.accuracy ?? undefined, speedMps: r.speedKmh / 3.6, headingDeg: course }, via: legRoad ? legs.via : undefined, fallback: legRoad ? fallbackFor : undefined });
   // One buzz for each new way found, and a longer one when the road is left (the trail's own monitor buzzes for the trail).
   useEffect(() => { if (rerouted > 0) buzz.reroute(); }, [rerouted]);
   useEffect(() => { if (rerouting && !rejoining) Vibration.vibrate([0, 300, 150, 300]); }, [rerouting]); // eslint-disable-line react-hooks/exhaustive-deps -- buzz once when rerouting starts; `rejoining` is only read, not a trigger
   // The position and heading the map and the turn card show are steadied, not raw: on a road they are the road's, elsewhere the fix and the smoothed direction of travel.
   const followLine = rescueSpot ? directions?.line : simRoad?.directions.line ?? (roadTo ? directions?.line : undefined) ?? routeLine;
   const followRoad = useMemo(() => (followLine && followLine.length > 1 ? prepareTrail(followLine) : undefined), [followLine]);
-  const smooth = useSmoothedRide({ position: lastSpot, speedMps: r.speedKmh / 3.6, course, line: followLine });
+  // A simulated or recorded point carries no accuracy, so only a real fix narrows the snapping.
+  const accM = r.source === 'gps' ? fix?.accuracy ?? undefined : undefined;
+  const smooth = useSmoothedRide({ position: lastSpot, speedMps: r.speedKmh / 3.6, course, line: followLine, accM });
   const heading = smooth.heading;
   // The compass reads the phone's compass sensor; the direction of travel from the track stands in where the phone has none.
   const sensor = useSensorHeading();
@@ -245,15 +274,19 @@ function LiveBody() {
     if (!spot) return undefined;
     if (simRoad && !rescueSpot) return fromDirections(simRoad.directions, spot, simRoad.name);
     if (roadTo) {
-      const eyebrow = rescueSpot ? `To ${rescueSpot.name}` : target ? target.name ?? 'Navigation' : rejoining ? 'Back to the trail' : toStart ? 'To the start' : 'Group destination';
+      const eyebrow = rescueSpot ? `To ${rescueSpot.name}` : target ? target.name ?? 'Navigation' : legRoad ? legs.target!.name : rejoining ? 'Back to the trail' : toStart ? 'To the start' : 'Group destination';
       if (directions) return { ...fromDirections(directions, spot, eyebrow), off: rerouting };
       return { kind: 'straight', distM: haversine(spot, roadTo), text: `Head ${compassWord(spot, roadTo)}${rejoining ? ' to rejoin the trail' : ''}. ${roadFailed ? 'The road service could not be reached' : 'Finding the road…'}`, eyebrow, remainingM: null, etaMin: null, off: false, arrived: false };
     }
     return routeLine && guide ? fromTrail(guide, start, spot, off) : undefined;
-  }, [spot, roadTo?.lat, roadTo?.lng, toStart, target, rescueSpot, directions, roadFailed, routeLine, simRoad, guide, start, off, rerouting, rejoining]); // eslint-disable-line react-hooks/exhaustive-deps -- `roadTo` is keyed on its coordinates, not on the object
+  }, [spot, roadTo?.lat, roadTo?.lng, toStart, target, rescueSpot, legRoad, legs.target?.name, directions, roadFailed, routeLine, simRoad, guide, start, off, rerouting, rejoining]); // eslint-disable-line react-hooks/exhaustive-deps -- `roadTo` is keyed on its coordinates, not on the object
   useVoiceGuidance(instruction, r.speedKmh / 3.6);
   // On reaching the rider, or when they say they are OK, the card asks whether to carry on: one tap goes back to the ride as it was.
   const helpResolved = !!rescue && !!rescueRider && rescue.startStatus !== 'ok' && rescueRider.status === 'ok';
+  // What the card's close button stops: a rescue, a chosen place, or the day's line being followed. A leg has none; its questions move it on.
+  const dropFallback = legs.fallback && !legs.target ? useTrailStore.getState().cancelPlan : undefined;
+  const onStop = rescue ? endRescue : target ? pauseTarget : legs.lineId ? useLegs.getState().lineDone : dropFallback;
+  const stopLabel = rescue ? 'Continue the ride' : !target && (legs.lineId || dropFallback) ? 'Stop following' : undefined;
   const helpPrompt = rescue && (instruction?.arrived || helpResolved) ? { text: helpResolved ? `${rescue.name} is OK now.` : `You have reached ${rescue.name}.`, action: 'Help given, continue the ride', onAction: endRescue } : undefined;
   // The leader changed the group's destination: said under the card until the rider has seen it. A rescue's own question comes first.
   const noticeText = useDestinationNotice((s) => s.text);
@@ -273,6 +306,8 @@ function LiveBody() {
     router.replace(id ? `/story/${id}` : '/');
   };
 
+  // The rider's own waypoints: the records of the day's places are not drawn, counted or renamed here.
+  const waypoints = useMemo(() => ownWaypoints(r.waypoints), [r.waypoints]);
   const shown = r.paused ? 0 : r.source === 'sim' ? r.speedKmh : shownSpeedKmh(r.speedKmh, r.lastFixAt, nowMs());
   const speed = shown === null ? { value: '–', unit: speedKmh(0).unit } : speedKmh(shown);
   useSpeedTicks(shown === null ? null : Number(speed.value), !r.paused);
@@ -281,6 +316,8 @@ function LiveBody() {
   // A silent GPS is asked for a position (RecorderHost), and a rider standing still is not warned for a short silence: a phone at rest may send nothing.
   // Either watch hearing a fix counts: the recording task and the one that moves the dot on the map.
   const standing = !r.moving || motionStopped;
+  // The screen turns only on a deliberate turn of the phone, believed sooner when the bike stands.
+  useRideRotation(!standing);
   const nextHealth = r.source === 'gps' && !r.paused ? stepGpsHealth(health, { now: nowMs(), lastFixAt: Math.max(r.lastFixAt, watchedAt ?? 0), resumedAt, stopped: standing }) : startGpsHealth;
   if (nextHealth.lost !== health.lost || nextHealth.freshSince !== health.freshSince) setHealth(nextHealth);
   const lostSignal = nextHealth.lost;
@@ -291,7 +328,7 @@ function LiveBody() {
   const regroupKm = regroup && last ? haversine(last, regroup) / 1000 : null;
   const fixNote = [
     r.source === 'gps' && !fix && gpsError ? gpsError : r.paused ? 'Paused. Nothing is recorded until you resume.' : r.lastFixAt ? `Last fix ${ageSec} s ago${fix?.accuracy ? ` · GPS ±${Math.round(fix.accuracy)} m` : ''}` : 'Waiting for a GPS fix…',
-    regroup && regroupKm !== null && (target || routeLine) ? `${regroup.name ?? 'Regroup'} ${asText(distanceKm(regroupKm))}` : '',
+    regroup && regroupKm !== null && (target || legs.target || routeLine) ? `${regroup.name ?? 'Regroup'} ${asText(distanceKm(regroupKm))}` : '',
   ].filter(Boolean).join(' · ');
   const stats = <StatsStrip distance={distance} time={clock(r.elapsedMs(nowMs()))} speed={speed} paused={r.paused} note={fixNote} />;
   const status = (
@@ -307,8 +344,9 @@ function LiveBody() {
         </View>
       ) : null}
       {r.resumed && nowMs() - r.resumed.at < RESUMED_NOTICE_MS ? <Banner eyebrow="Back on the road" title={`Picked up your ride after ${gapText(r.resumed.gapMs)}${group ? '. The group is still riding.' : '.'}`} /> : null}
+      {legs.lineId && !routeLine ? <Banner eyebrow="Route" title={`The route of ${legs.lineName} has not loaded yet. Tap to stop following it.`} onPress={useLegs.getState().lineDone} /> : null}
       {lostSignal ? <Banner eyebrow="GPS" title="Lost GPS signal, still recording" /> : weakSignal ? <Banner eyebrow="GPS" title="Weak GPS signal. The route may be rough here." /> : null}
-      {dropAt && nowMs() - dropAt < 6000 && r.waypoints.length ? (
+      {dropAt && nowMs() - dropAt < 6000 && waypoints.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
           {WAYPOINT_KINDS.map((k) => <ChoiceChip key={k} label={WAYPOINT_LABEL[k]} onPress={() => { void r.retypeLastWaypoint(k); setDropAt(0); }} />)}
         </View>
@@ -337,7 +375,7 @@ function LiveBody() {
   );
   const waypointBtn = (h: number) => (
     <Pressable accessibilityRole="button" accessibilityLabel="Drop a waypoint" onPress={() => { buzz.waypoint(); void useRecorder.getState().addWaypoint().then(() => setDropAt(Date.now())); }} style={({ pressed }) => ({ flex: 1, minHeight: h, borderRadius: radius.control, backgroundColor: pressed ? fixed.darkPressed : c.raised, alignItems: 'center', justifyContent: 'center', gap: space[2] })}>
-      <Icon icon={Flag} size={h > 70 ? 26 : 22} /><Text variant="labelMedium">Waypoint{r.waypoints.length ? ` · ${r.waypoints.length}` : ''}</Text>
+      <Icon icon={Flag} size={h > 70 ? 26 : 22} /><Text variant="labelMedium">Waypoint{waypoints.length ? ` · ${waypoints.length}` : ''}</Text>
     </Pressable>
   );
   // SOS is held, like Stop, so a glove or a bump cannot open it. A shorter hold than Stop, because it is the one a hurt rider reaches for.
@@ -351,32 +389,17 @@ function LiveBody() {
     </Pressable>
   );
 
+  // While guided to a rider or a chosen place the day's places wait (LegHost), so nothing about them is asked or offered.
+  const aside = legsAside({ to: baseTarget, rescue });
+  const legCard = aside ? null : <LegPromptCard compact={landscape} canChoose={canNavigate} onAnother={() => setPlacesOpen(true)} />;
+
   // The map is the stage of the screen: the turn card floats over its top, and the group and the numbers sit under it.
-  const mapData = { line: simRoad?.directions.line ?? routeLine, track: r.points, trackBreaks: breaks, position: spot, waypoints: r.waypoints, riderMarks, destination, guide: roadTo ? directions?.line : undefined, heading, arrowHeading, glideMs: smooth.glideMs };
+  const mapData = { line: simRoad?.directions.line ?? routeLine, track: r.points, trackBreaks: breaks, position: spot, accuracy: accM, waypoints, riderMarks, destination, guide: roadTo ? directions?.line : undefined, heading, arrowHeading, glideMs: smooth.glideMs };
   // On the map's top right corner, where the turn card and the numbers it controls are.
   const quietBtn = (
-    <View style={{ position: 'absolute', top: space[3], right: space[3], gap: space[2] }}>
+    <View onLayout={(e) => setCornerH(Math.round(e.nativeEvent.layout.height))} style={{ position: 'absolute', top: space[3], right: space[3], gap: space[2] }}>
       <IconButton size={size.compact} icon={quiet ? Eye : EyeOff} label={quiet ? 'Show ride and group details' : 'Hide ride and group details'} onPress={() => setQuiet(!quiet)} />
       <IconButton size={size.compact} icon={Search} label="Set or change destination" onPress={() => setDestOpen(true)} />
-    </View>
-  );
-  const stage = (
-    // The map takes all the height between the header and the buttons: the turn card floats over its top edge, the group and the numbers over its bottom edge.
-    <View style={{ flex: 1 }}>
-      <OsmMap height="fill" radius={radius.card} follow pointer debug={mapDebug} covered={{ top: hudH ? hudH + space[3] : 0, bottom: footH && !quiet ? footH + space[3] : 0 }} onPicker={setPicking} {...mapData} />
-      <View pointerEvents="box-none" onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (h > 0) setHudH(h); }} style={{ position: 'absolute', top: space[3], left: space[3], right: space[3] + size.compact + space[2], gap: space[2] }}>
-        {picking ? null : instruction ? <TurnCard instruction={instruction} compact={landscape} onStop={rescue ? endRescue : target ? pauseTarget : undefined} stopLabel={rescue ? 'Continue the ride' : undefined} prompt={shownPrompt} /> : null}
-        {picking ? null : resume}
-        {picking ? null : leadCards}
-        {picking ? null : status}
-      </View>
-      {quietBtn}
-      {quiet ? null : (
-        <View pointerEvents="box-none" onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (h > 0) setFootH(h); }} style={{ position: 'absolute', left: space[3], right: space[3], bottom: space[3], gap: space[2] }}>
-          {groupRail}
-          {stats}
-        </View>
-      )}
     </View>
   );
   const holdStop = (h: number) => <HoldButton label="Hold to stop" icon={Square} color={fixed.stopFill} minHeight={h} onComplete={stop} />;
@@ -392,6 +415,7 @@ function LiveBody() {
   return (
     <Screen scroll={false} footer={landscape ? undefined : actions(88, size.button)} overlay={<>
       <RideDestinationSheet open={destOpen} onClose={() => setDestOpen(false)} near={last} />
+      <LegPlacesSheet open={placesOpen && !aside} canChoose={canNavigate} onClose={closePlaces} />
       <ReportSheet open={reportOpen} onClose={() => setReportOpen(false)} at={last} />
       <LeaderExitSheet open={exitOpen} tiles={tiles} successorId={live.successor} onClose={() => setExitOpen(false)} onGone={() => { setExitOpen(false); void doStop(); }} />
       <BackupLeadSheet open={backupOpen && group?.role === 'leader' && others.length > 0} tiles={tiles} successorId={live.successor} onClose={() => useLead.getState().closeBackup()} />
@@ -412,6 +436,8 @@ function LiveBody() {
       <Sheet open={sos} title="SOS" onClose={() => setSos(false)}>
         <SosActions emergency={emergency} onShare={() => void shareHere()} />
       </Sheet>
+      {/* Last, so it is over everything: this screen's two sets of controls are chosen by the app, a moment after Android has turned the screen. */}
+      <TurnCover />
     </>}>
       <StatusBar hidden={landscape} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: size.target }}>
@@ -433,25 +459,41 @@ function LiveBody() {
           <IconButton plain tone="accent" size={size.target} icon={Minus} label="Minimise" onPress={() => router.replace('/')} />
         </View>
       </View>
-      {landscape ? (
-        // Turned on its side (a handlebar mount): the map takes the whole height, the turn card and numbers float over its left, and the four big buttons stand in a column on the right where a thumb falls.
-        <View style={{ flex: 1, flexDirection: 'row', gap: space[3] }}>
-          <View style={{ flex: 1 }}>
-            <OsmMap height="fill" radius={radius.card} follow pointer debug={mapDebug} covered={{ top: 0, bottom: 0, left: sideW ? sideW + space[3] : 0 }} onPicker={setPicking} {...mapData} />
-            <View pointerEvents="box-none" onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w > 0) setSideW(w); }} style={{ position: 'absolute', top: space[3], bottom: space[3], left: space[3], width: '46%', maxWidth: layout.barMax }}>
-              {/* The column scrolls when its notices (lost signal, a lead question) make it taller than the screen, so the numbers are never pushed out of sight. It still spreads to the full height when it fits, and the map is still touched through its empty space. */}
-              <ScrollView pointerEvents="box-none" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'space-between', gap: space[2] }}>
-                <View pointerEvents="box-none" style={{ gap: space[2] }}>{picking ? null : instruction ? <TurnCard instruction={instruction} compact onStop={rescue ? endRescue : target ? pauseTarget : undefined} stopLabel={rescue ? 'Continue the ride' : undefined} prompt={shownPrompt} /> : null}{picking ? null : resume}{picking ? null : leadCards}{picking ? null : status}</View>
-                {quiet ? null : <View pointerEvents="box-none" style={{ gap: space[2] }}>{groupRail}{stats}</View>}
-              </ScrollView>
-            </View>
-            {quietBtn}
-          </View>
-          <View style={{ width: size.ride + space[8], gap: space[3] }}>{pauseBtn(size.button)}{waypointBtn(size.button)}{holdStop(size.button)}{sosBtn(size.button)}</View>
+      {/* One tree for both ways up, so turning the phone keeps the map: a second map element would be built from nothing mid-ride.
+          Upright the map takes the height between the header and the buttons, with the turn card over its top and the group and numbers over its bottom.
+          Turned on its side (a handlebar mount) the turn card and numbers float over its left, and the four big buttons stand in a column on the right where a thumb falls. */}
+      <View style={{ flex: 1, flexDirection: 'row', gap: space[3], marginTop: landscape ? 0 : space[2] }}>
+        <View style={{ flex: 1 }}>
+          <OsmMap height="fill" radius={radius.card} follow pointer debug={mapDebug} covered={{ ...(landscape ? { top: 0, bottom: 0, left: sideW ? sideW + space[3] : 0 } : { top: hudH ? hudH + space[3] : 0, bottom: footH && !quiet ? footH + space[3] : 0 }), topRight: cornerH ? space[3] + cornerH : 0 }} onPicker={setPicking} {...mapData} />
+          {landscape ? (
+              <View pointerEvents="box-none" onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w > 0) setSideW(w); }} style={{ position: 'absolute', top: space[3], bottom: space[3], left: space[3], width: '46%', maxWidth: layout.barMax }}>
+                {/* The column scrolls when its notices (lost signal, a lead question) make it taller than the screen, so the numbers are never pushed out of sight. It still spreads to the full height when it fits, and the map is still touched through its empty space. */}
+                <ScrollView pointerEvents="box-none" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'space-between', gap: space[2] }}>
+                  <View pointerEvents="box-none" style={{ gap: space[2] }}>{picking ? null : legCard}{picking ? null : instruction ? <TurnCard instruction={instruction} compact onStop={onStop} stopLabel={stopLabel} prompt={shownPrompt} /> : null}{picking ? null : resume}{picking ? null : leadCards}{picking ? null : status}</View>
+                  {quiet ? null : <View pointerEvents="box-none" style={{ gap: space[2] }}>{groupRail}{stats}</View>}
+                </ScrollView>
+              </View>
+          ) : (
+            <>
+              <View pointerEvents="box-none" onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (h > 0) setHudH(h); }} style={{ position: 'absolute', top: space[3], left: space[3], right: space[3] + size.compact + space[2], gap: space[2] }}>
+                {picking ? null : legCard}
+                {picking ? null : instruction ? <TurnCard instruction={instruction} onStop={onStop} stopLabel={stopLabel} prompt={shownPrompt} /> : null}
+                {picking ? null : resume}
+                {picking ? null : leadCards}
+                {picking ? null : status}
+              </View>
+              {quiet ? null : (
+                <View pointerEvents="box-none" onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (h > 0) setFootH(h); }} style={{ position: 'absolute', left: space[3], right: space[3], bottom: space[3], gap: space[2] }}>
+                  {groupRail}
+                  {stats}
+                </View>
+              )}
+            </>
+          )}
+          {quietBtn}
         </View>
-      ) : (
-        <View style={{ flex: 1, marginTop: space[2] }}>{stage}</View>
-      )}
+        {landscape ? <View style={{ width: size.ride + space[8], gap: space[3] }}>{pauseBtn(size.button)}{waypointBtn(size.button)}{holdStop(size.button)}{sosBtn(size.button)}</View> : null}
+      </View>
     </Screen>
   );
 }

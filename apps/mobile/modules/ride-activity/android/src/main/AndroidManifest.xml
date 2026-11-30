@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Activity recognition up to Android 9 asks for this one; from 10 it is android.permission.ACTIVITY_RECOGNITION (expo-sensors). -->
+  <uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" android:maxSdkVersion="28" />
+
+  <application>
+    <receiver android:name="expo.modules.rideactivity.RideActivityReceiver" android:exported="false" />
+  </application>
+</manifest>
