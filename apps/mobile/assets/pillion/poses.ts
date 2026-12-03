@@ -16,6 +16,12 @@ export const POSES: Record<PillionPose, { label: string; scene?: true; /** The p
   'waiting-for-a-ride': { label: 'Pillion the dog sits by the bike, looking up and waiting for a ride', bleed: 'right' },
   'time-to-rest': { label: 'Pillion the dog curled up asleep' },
   'map-reading': { label: 'Pillion the dog reading a map' },
+  'ride-day': { label: 'Pillion the dog with a rucksack, ready to set off' },
+  'club-ride': { label: 'Pillion the dog in a helmet beside two parked motorcycles' },
+  'milestone-odometer': { label: 'Pillion the dog beside a big dial, its needle nearly at the top' },
+  'weather-sky': { label: 'Pillion the dog sniffing the sky, tail wagging' },
+  'pre-ride-check': { label: 'Pillion the dog checking a motorcycle tyre', bleed: 'right' },
+  'bike-care': { label: 'Pillion the dog fixing a motorcycle chain with a spanner', bleed: 'right' },
 };
 
 export const POSE_IDS = Object.keys(POSES) as PillionPose[];

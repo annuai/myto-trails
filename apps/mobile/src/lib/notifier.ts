@@ -61,11 +61,11 @@ export const notifier: Notifier = {
 };
 
 /** The screen the rider last tapped a notification to open, or null. Changes each time one is tapped. */
-export function useTappedRoute(): { route: string; key: string; id: string } | null {
+export function useTappedRoute(): { route: string; key: string; id: string; title?: string; body?: string } | null {
   const last = Notifications.useLastNotificationResponse();
   const route = last?.notification.request.content.data?.route;
   // A press on one of a notification's buttons is not a tap: it must not open the screen.
-  return last && last.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER && typeof route === 'string' ? { route, id: last.notification.request.identifier, key: last.notification.request.identifier + last.notification.date } : null;
+  return last && last.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER && typeof route === 'string' ? { route, id: last.notification.request.identifier, key: last.notification.request.identifier + last.notification.date, title: last.notification.request.content.title ?? undefined, body: last.notification.request.content.body ?? undefined } : null;
 }
 
 /** The last response to a ride alarm ring sent as a notification: the I'm up button, a tap on the ring, or Snooze. Changes with each one. */

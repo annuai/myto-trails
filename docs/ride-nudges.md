@@ -22,6 +22,10 @@ An occasional, on-phone idea to go riding. No server and no push: everything is 
 
 The usual-time reminder ("Ready for your next ride?") and the daylight alert already exist as reminders; the engine keeps a day that has one free of nudges. Ride alarms ([spec](superpowers/specs/2026-11-15-ride-alarms.md)) are kept 3 hours clear of nudges like any other reminder.
 
+## Where a tap lands
+
+A tap on a nudge, to-do, service, bike-check or trip notification opens Pillion's dialog with a line for that context, then his button goes to the notification's own screen (`lib/story/arrival.ts`, shown by `NotificationHost`). The line under his title is the notification's own text, so facts are written once. A tap while a ride is recording, a paused-ride reminder, an alarm and Pillion's own visits skip it, because Pillion never shows on ride screens.
+
 ## The rules (never weighed against a score)
 
 - Send window 08:00 to 21:00. One nudge a day. 3 hours clear of any other reminder.
