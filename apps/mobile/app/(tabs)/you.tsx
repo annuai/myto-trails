@@ -74,7 +74,7 @@ export default function You() {
   return (
     <Screen tabs brand fadeTabs endCap={<RiderBanner />} overlay={<SharedLinksSheet open={linksOpen} onClose={() => setLinksOpen(false)} />}>
       <PageTitle>You</PageTitle>
-      {/* Landscape: what you ride and keep on the left, account and settings on the right, so the two columns come out about equal. */}
+      {/* Portrait reads top to bottom: ridden, your bike, account, then what you keep. Account stays under the bike; landscape puts the settings on the right. */}
       <Columns rightStartsWithSection left={<>
       <Card style={{ padding: space[6], gap: space[2] }}>
         <Text variant="label" tone="muted">Ridden with Myto Moto</Text>
@@ -87,21 +87,6 @@ export default function You() {
           <BikeCard bike={bike} onPress={() => router.push('/bike')} />
         </>
       ) : null}
-      <SectionTitle>Keep track</SectionTitle>
-      <ListCard>
-        <Row icon={RouteIcon} label="Ride log" value={`${rides.length}`} mono onPress={() => router.push('/rides')} />
-        <Row icon={Flame} label="Where I ride" sub="A heat map of your own rides" onPress={() => router.push('/rides/heat')} />
-        <Row icon={CalendarDays} label="Your year" value={asText(distanceKm(yearRecap(rides, new Date().getFullYear()).distanceKm))} mono onPress={() => router.push('/recap')} />
-        <Row icon={Fuel} label="Fuel logs" sub="What your rides cost in petrol" onPress={() => router.push('/fuel')} />
-        <Row icon={Stamp} label="Trails ridden" onPress={() => router.push('/passport')} />
-        <Row icon={Award} label="Marks" sub="First times and running totals" value={`${marksHeld} of ${MARKS.length}`} mono onPress={() => router.push('/marks')} />
-        <Row icon={Luggage} label="Trips" value={`${tripCount}`} mono onPress={() => router.push('/trips')} />
-        <Row icon={BookOpen} label="Journal" value={`${journalCount}`} mono onPress={() => router.push('/journal')} />
-        <Row icon={ClipboardList} label="To-do list" value={`${openTodos} open`} onPress={() => router.push('/todos')} />
-        <Row icon={Wrench} label="Fix it" sub="Repair guides, pre-ride check and toolkit" onPress={() => router.push('/fixit')} />
-        <Row icon={IdCard} label="Documents and emergency" sub={docs || 'Licence, vehicle, emergency contacts'} onPress={() => router.push('/documents')} />
-      </ListCard>
-      </>} right={<>
       <SectionTitle>Account</SectionTitle>
       {signedIn ? (
         // Just who you are: the picture and the name. Opens Profile settings.
@@ -118,6 +103,21 @@ export default function You() {
         </Card>
       )}
       {authError ? <Text variant="label" tone="stop" style={{ marginTop: space[2] }}>{authError}</Text> : null}
+      <SectionTitle>Keep track</SectionTitle>
+      <ListCard>
+        <Row icon={RouteIcon} label="Ride log" value={`${rides.length}`} mono onPress={() => router.push('/rides')} />
+        <Row icon={Flame} label="Where I ride" sub="A heat map of your own rides" onPress={() => router.push('/rides/heat')} />
+        <Row icon={CalendarDays} label="Your year" value={asText(distanceKm(yearRecap(rides, new Date().getFullYear()).distanceKm))} mono onPress={() => router.push('/recap')} />
+        <Row icon={Fuel} label="Fuel logs" sub="What your rides cost in petrol" onPress={() => router.push('/fuel')} />
+        <Row icon={Stamp} label="Trails ridden" onPress={() => router.push('/passport')} />
+        <Row icon={Award} label="Marks" sub="First times and running totals" value={`${marksHeld} of ${MARKS.length}`} mono onPress={() => router.push('/marks')} />
+        <Row icon={Luggage} label="Trips" value={`${tripCount}`} mono onPress={() => router.push('/trips')} />
+        <Row icon={BookOpen} label="Journal" value={`${journalCount}`} mono onPress={() => router.push('/journal')} />
+        <Row icon={ClipboardList} label="To-do list" value={`${openTodos} open`} onPress={() => router.push('/todos')} />
+        <Row icon={Wrench} label="Fix it" sub="Repair guides, pre-ride check and toolkit" onPress={() => router.push('/fixit')} />
+        <Row icon={IdCard} label="Documents and emergency" sub={docs || 'Licence, vehicle, emergency contacts'} onPress={() => router.push('/documents')} />
+      </ListCard>
+      </>} right={<>
       <SectionTitle>Settings</SectionTitle>
       <ListCard>
         <Row icon={ShieldAlert} label="Crash detection" sub="Beta. Asks if you are OK after a crash" onPress={() => router.push('/safety')} />
