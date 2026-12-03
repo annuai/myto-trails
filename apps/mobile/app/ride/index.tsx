@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { BellRing, House, MapPin, Pause, Route as RouteIcon, Users } from 'lucide-react-native';
+import { BellRing, House, MapPin, Pause, Route as RouteIcon, Shuffle, Users } from 'lucide-react-native';
 import { CheckinSheet } from '@/features/CheckinSheet';
 import { DestinationOption } from '@/features/trip/DestinationOption';
 import { DestinationSheet } from '@/features/group/DestinationSheet';
@@ -17,6 +17,9 @@ import { rideTitle } from '@/lib/rideTitle';
 import { asText, distanceKm, durationParts } from '@/lib/units';
 import { chooseDayRoute, rideLoneTrail, startTodaysRide, startTrip } from '@/features/trip/startTrip';
 import { RouteSheet } from '@/features/ride/RouteSheet';
+import { GetLostSheet } from '@/features/ride/GetLostSheet';
+import { terrainLabel, useGetLost } from '@/features/ride/useGetLost';
+import { RANDOM_WARNING } from '@/lib/getLost/terrains';
 import { plannedSlots, slotTimeText } from '@/lib/plannedRides';
 import { useTrips } from '@/store/trips';
 import { radius, space } from '@/theme/tokens';
@@ -129,6 +132,11 @@ export default function RideReady() {
   const dest = useRideDraft((s) => s.dest);
   const setDest = useRideDraft((s) => s.setDest);
   const [destOpen, setDestOpen] = useState(false);
+  /** Get lost: the terrain asked for (set while the place came from it) and the sheet to choose one. */
+  const lost = useRideDraft((s) => s.lost);
+  const setLost = useRideDraft((s) => s.setLost);
+  const [lostOpen, setLostOpen] = useState(false);
+  const getLost = useGetLost(here);
   const [routeOpen, setRouteOpen] = useState(false);
   /** An imported GPX track waiting for this ride, and the route of its own a recording ride is following. */
   const gpxTrack = useRideDraft((s) => s.track);
@@ -174,6 +182,8 @@ export default function RideReady() {
     ...(gpxTrack ? [{ key: 'track', title: gpxTrack.name, sub: 'Imported track, for this ride only', word: 'Start ride', onStart: () => { useGuideTarget.getState().clear(); useLegs.getState().start({ adhoc: [gpxTrack] }); void start(); } }] : []),
     // A place of their own: the road to it, and how long it takes, show on the map before the ride starts.
     ...(source === 'gps' ? [{ key: 'place', title: 'Set a destination', sub: dest ? dest.name : 'Pick a place and see the road, and how long it takes.', word: dest ? 'Start ride' : 'Choose a place first', onStart: () => { if (dest) { useLegs.getState().clear(); void start(); } } }] : []),
+    // A random place of a chosen terrain, set as the destination the same way "Set a destination" sets one (see lib/getLost).
+    ...(source === 'gps' ? [{ key: 'lost', title: 'Get lost', sub: dest && lost ? `${dest.name} · ${terrainLabel(lost.terrain)}` : 'Pick a terrain and we pick the place. Totally random.', word: dest && lost ? 'Start ride' : 'Pick a terrain first', onStart: () => { if (dest && lost) { useLegs.getState().clear(); void start(); } } }] : []),
     // A trip day chosen for a start that never recorded must not follow another kind of ride, so those choices drop it.
     { key: 'free', title: 'Roam free', sub: 'Nowhere to be. Ride wherever the road pulls you.', word: 'Start ride', onStart: () => { useTrailStore.getState().cancelPlan(); useGuideTarget.getState().clear(); useLegs.getState().clear(); void start(); } },
   ];
@@ -181,9 +191,9 @@ export default function RideReady() {
   // One greeting for the moment, from the day, the hour and the rider's usual times. It always fits on two lines.
   const [clockNow] = useState(Date.now);
   const title = rideTitle({ now: new Date(clockNow), habits: useMemo(() => findHabits(rides, clockNow), [rides, clockNow]), rides: rides.length, planned: slots.length > 0 || !!loneTrail });
-  const chosen = choices.find((c) => c.key === picked) ?? choices.find((c) => c.key !== 'place')!;
+  const chosen = choices.find((c) => c.key === picked) ?? choices.find((c) => c.key !== 'place' && c.key !== 'lost')!;
   // The road to a place shows on the map for a place chosen to ride to, and in Group mode for the group's.
-  const showDest = groupMode ? !!mapDest : !!dest && chosen.key === 'place';
+  const showDest = groupMode ? !!mapDest : !!dest && (chosen.key === 'place' || chosen.key === 'lost');
 
   /** The simulated group rides the real road from where this phone is to the trail's start. Without a position or a connection it rides the built-in test loop instead, and says so. */
   const prepareSim = async () => {
@@ -201,7 +211,7 @@ export default function RideReady() {
     if (!running && source === 'sim' && simGroup) useCompanion.getState().setGroup({ id: SIM_GROUP_ID, code: 'SIMGRP', name: 'Simulated group ride', role: 'leader' });
     // A place chosen here is what the ride guides to, whether it is starting now or is already recording. A trail still in hand
     // would take the screen's guidance over, so the place replaces it (as "Roam free" clears it).
-    const toPlace = !groupMode && chosen.key === 'place' && !!dest;
+    const toPlace = !groupMode && (chosen.key === 'place' || chosen.key === 'lost') && !!dest;
     if (toPlace) { useTrailStore.getState().cancelPlan(); useGuideTarget.getState().set(dest); }
     const ok = running || (await useRecorder.getState().start(source));
     if (ok && !running) track('ride_started', { source });
@@ -221,6 +231,13 @@ export default function RideReady() {
   useEffect(() => { if (autostart === '1' && !autostarted.current && !running) { autostarted.current = true; void start(); } });
 
   // A group ride is started from the Group side, and then recorded like any other ride, guided by the group's destination, not a plan of the rider's own.
+  // The place and Get lost cards share one destination, so choosing between them must not carry the other's place across.
+  const select = (key: string) => {
+    if (key === 'lost' && !lost) setDest(undefined);
+    if (key === 'place' && lost) { setDest(undefined); setLost(undefined); }
+    setPicked(key);
+    if (key === 'lost' && key !== chosen.key && !lost) setLostOpen(true);
+  };
   const freeChoice = choices.find((c) => c.key === 'free')!;
   const signIn = () => { setSignInProblem(undefined); startSignIn('/ride').catch((e: Error) => setSignInProblem(e.message)); };
 
@@ -240,7 +257,8 @@ export default function RideReady() {
       <RouteSheet open={routeOpen} onClose={() => setRouteOpen(false)} onTrails={() => router.push('/trails')} following={!!routeName || (running && !!lineShown)} />
       <GroupSheet open={groupOpen} onClose={() => setGroupOpen(false)} position={here} />
       <GroupIntroSheet open={showHow} onClose={closeHow} onStart={() => setTogether(true)} />
-      <DestinationSheet open={destOpen} canType={canSearch} onClose={() => setDestOpen(false)} near={here} current={group ? groupDest : dest} onSet={async (p, name) => { if (group) await session.pin(p, name); else setDest({ lat: p.lat, lng: p.lng, name: name ?? 'A spot on the map' }); }} />
+      <GetLostSheet open={lostOpen} onClose={() => setLostOpen(false)} ask={getLost.ask} />
+      <DestinationSheet open={destOpen} canType={canSearch} lost={!group && chosen.key === 'lost' ? { onRandomize: getLost.randomize, onTerrain: () => setLostOpen(true) } : undefined} onClose={() => setDestOpen(false)} near={here} current={group ? groupDest : dest} onSet={async (p, name) => { if (group) await session.pin(p, name); else setDest({ lat: p.lat, lng: p.lng, name: name ?? 'A spot on the map' }); }} />
     </>}>
       <BackHeader />
       <PageTitle fit sub={groupMode ? (group ? 'Your group is ready. Start when everyone is in.' : 'Start a group, or join one with a code.') : choices.length === 1 ? 'No plans. Record wherever you go.' : 'Pick a place to ride to, or roam free.'}>{groupMode ? 'Ride together' : title}</PageTitle>
@@ -253,8 +271,9 @@ export default function RideReady() {
       ) : null}
       {!groupMode && choices.length > 1 ? <View accessibilityRole="radiogroup" style={{ gap: space[3] }}>
         {choices.map((c) => (
-          <DestinationOption key={c.key} title={c.title} sub={c.sub} selected={c.key === chosen.key} onSelect={() => setPicked(c.key)}>
+          <DestinationOption key={c.key} title={c.title} sub={c.sub} selected={c.key === chosen.key} onSelect={() => select(c.key)}>
             {c.chip ? <View style={{ flexDirection: 'row' }}><StatusChip status={c.chip.status} label={c.chip.label} /></View> : null}
+            {c.key === 'lost' && c.key === chosen.key ? <Button variant="soft" onCard icon={Shuffle} arrow label={dest ? 'Somewhere else?' : 'Pick a terrain'} onPress={() => (dest ? setDestOpen(true) : setLostOpen(true))} /> : null}
             {c.key === 'place' && c.key === chosen.key ? <Button variant="soft" onCard icon={MapPin} arrow label={dest ? 'Somewhere else?' : 'Where to?'} onPress={() => setDestOpen(true)} /> : null}
             {c.key === chosen.key && c.trail ? <TrailHint slug={c.trail.slug} onNavigate={() => { c.onNavigate?.(); }} /> : null}
           </DestinationOption>
@@ -275,6 +294,7 @@ export default function RideReady() {
       ) : null}
       <Text variant="caption" tone="muted" style={{ marginTop: space[2] }}>
         {source === 'sim' ? 'Moves along a test loop so you can try recording on a laptop. Not a real ride.'
+          : chosen.key === 'lost' ? RANDOM_WARNING
           : fix ? 'Your position is shown above. It is only saved once you start.'
           : gpsError ?? 'Finding your location. If asked, allow location access.'}
       </Text>
