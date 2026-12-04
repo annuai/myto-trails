@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { openSharedPlace, searchSteps } from './openSharedPlace';
+import { decodePlusCode } from './plusCode';
 
 const spot = { lat: 12.8669, lng: 77.3344 };
 
@@ -34,6 +35,26 @@ describe('openSharedPlace', () => {
     expect(await openSharedPlace('link', { resolve: async () => ({ search: 'Ravi Farmhouse, Manchanabele, Karnataka 562128' }), search, ask })).toEqual({ result: 'asked' });
     expect(search.mock.calls.map((c) => c[0])).toEqual(['Ravi Farmhouse, Manchanabele, Karnataka 562128', 'Manchanabele, Karnataka 562128']);
     expect(ask).toHaveBeenCalledWith(spot, 'Ravi Farmhouse (near Manchanabele)');
+  });
+  it('goes to the exact spot of a Plus Code, restored around the town named after it', async () => {
+    const ask = vi.fn();
+    const town = { lat: 12.8819, lng: 77.3522 };
+    const search = vi.fn(async (q: string) => (q === 'Chikkanahalli, Karnataka 560062' ? { point: town, name: 'Chikkanahalli' } : undefined));
+    expect(await openSharedPlace('link', { resolve: async () => ({ search: 'V9M4 M7W Jnanakshi Layout Park, Chikkanahalli, Karnataka 560062' }), search, ask })).toEqual({ result: 'asked' });
+    expect(ask).toHaveBeenCalledWith(decodePlusCode('7J4VV9M4+M7W'), 'Jnanakshi Layout Park');
+  });
+  it('takes the town and state as the reference when there is no postcode', async () => {
+    const ask = vi.fn();
+    const search = vi.fn(async (q: string) => (q === 'Chikkanahalli, Karnataka' ? { point: { lat: 12.8819, lng: 77.3522 }, name: 'Chikkanahalli' } : undefined));
+    expect(await openSharedPlace('link', { resolve: async () => ({ search: 'V9M4 M7W Jnanakshi Layout Park, Chikkanahalli, Karnataka' }), search, ask })).toEqual({ result: 'asked' });
+    expect(ask).toHaveBeenCalledWith(decodePlusCode('7J4VV9M4+M7W'), 'Jnanakshi Layout Park');
+  });
+  it('needs no search for a full Plus Code', async () => {
+    const ask = vi.fn();
+    const search = vi.fn();
+    expect(await openSharedPlace('link', { resolve: async () => ({ search: '7J4VV9M4+M7W' }), search, ask })).toEqual({ result: 'asked' });
+    expect(search).not.toHaveBeenCalled();
+    expect(ask).toHaveBeenCalledWith(decodePlusCode('7J4VV9M4+M7W'), '7J4VV9M4+M7W');
   });
   it('lets a newer share answer instead of an older, slower one', async () => {
     const ask = vi.fn();

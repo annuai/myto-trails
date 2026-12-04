@@ -1,6 +1,7 @@
 import type { LatLng } from '@/lib/geo';
 import { resolveSharedPlace, type SharedPlace } from '@/lib/sharedPlace';
 import { searchPlaces } from '@/lib/placeSearch';
+import { decodePlusCode, findPlusCode, recoverPlusCode } from '@/lib/plusCode';
 
 type Deps = {
   resolve?: (text: string) => Promise<SharedPlace | undefined>;
@@ -26,6 +27,27 @@ export function searchSteps(words: string): string[] {
 }
 
 let latest = 0;
+
+/**
+ * A Plus Code in the words is the exact spot: a full one on its own, a short one restored around the town named after it (found by our search).
+ * Google names places with no address this way ("V9M4 M7W Jnanakshi Layout Park, Chikkanahalli"); searching the words only reached the town.
+ */
+async function fromPlusCode(words: string, search: NonNullable<Deps['search']>): Promise<{ point: LatLng; name: string } | undefined> {
+  const found = findPlusCode(words);
+  if (!found) return undefined;
+  const name = found.rest.split(',')[0].trim() || found.code;
+  if (found.full) { const point = decodePlusCode(found.code); return point && { point, name }; }
+  // Any reference within about 50 km restores a short code exactly, so "town, state" is fine here; a state alone is not (its centre can be far off).
+  const parts = found.rest.split(',').map((p) => p.trim()).filter(Boolean);
+  const refs = [...parts.slice(0, -1).map((_, i) => parts.slice(i).join(', ')), ...searchSteps(found.rest).filter((s) => /\d/.test(s))];
+  for (const step of [...new Set(refs)]) {
+    const town = await search(step);
+    if (!town) continue;
+    const point = recoverPlusCode(found.code, town.point);
+    return point && { point, name };
+  }
+  return undefined;
+}
 
 /** The first step that finds a place. Past the first it is the area, so the name says the spot is near it, not at it. */
 async function searchDown(words: string, search: NonNullable<Deps['search']>): Promise<{ point: LatLng; name: string } | undefined> {
@@ -54,7 +76,7 @@ export async function openSharedPlace(text: string, deps: Deps): Promise<ShareOu
   try {
     const r = text ? await resolve(text) : undefined;
     if (r && 'search' in r) searched = r.search;
-    const spot = r && 'point' in r ? r : r ? await searchDown(r.search, search) : undefined;
+    const spot = r && 'point' in r ? r : r ? (await fromPlusCode(r.search, search)) ?? (await searchDown(r.search, search)) : undefined;
     if (mine !== latest) return { result: 'stale' };
     if (!spot) return { result: 'failed', searched };
     ask(spot.point, spot.name);
