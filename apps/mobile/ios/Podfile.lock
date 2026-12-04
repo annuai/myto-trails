@@ -237,6 +237,8 @@ PODS:
     - ExpoModulesCore
   - ExpoSensors (58.0.5):
     - ExpoModulesCore
+  - ExpoShareIntentModule (9.0.0):
+    - ExpoModulesCore
   - ExpoSharing (58.0.23):
     - ExpoModulesCore
   - ExpoSpeech (58.0.4):
@@ -2689,6 +2691,7 @@ DEPENDENCIES:
   - ExpoScreenOrientation (from `../../../node_modules/expo-screen-orientation/ios`)
   - ExpoSecureStore (from `../../../node_modules/expo-secure-store/ios`)
   - ExpoSensors (from `../../../node_modules/expo-sensors/ios`)
+  - ExpoShareIntentModule (from `../../../node_modules/expo-share-intent/ios`)
   - ExpoSharing (from `../../../node_modules/expo-sharing/ios`)
   - ExpoSpeech (from `../../../node_modules/expo-speech/ios`)
   - ExpoSplashScreen (from `../../../node_modules/expo-splash-screen/ios`)
@@ -2888,6 +2891,8 @@ EXTERNAL SOURCES:
     :path: "../../../node_modules/expo-secure-store/ios"
   ExpoSensors:
     :path: "../../../node_modules/expo-sensors/ios"
+  ExpoShareIntentModule:
+    :path: "../../../node_modules/expo-share-intent/ios"
   ExpoSharing:
     :path: "../../../node_modules/expo-sharing/ios"
   ExpoSpeech:
@@ -3163,6 +3168,7 @@ SPEC CHECKSUMS:
   ExpoScreenOrientation: 35a570ce183c24c5253ebd6c3f06bc1c939344ec
   ExpoSecureStore: 76bccb307911bd866852e6161dda9b1e8e281b99
   ExpoSensors: 1eb93696a200f9fd903e52c3cbe7ff152c486c9e
+  ExpoShareIntentModule: def6f9d4d3adf52a0079a0debf860f48de415c91
   ExpoSharing: 4831940284e0dd904b0522e027e85cd286e563d2
   ExpoSpeech: 4710dc3bb82beac8886f926d15f8e6892ff69b33
   ExpoSplashScreen: 5df81b55f086d8acc7a24008537514f5379aa6f9
