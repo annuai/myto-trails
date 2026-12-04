@@ -6,6 +6,7 @@ import { Box, LocateFixed, Map as FlatMap, Maximize2, Minimize2, Users } from 'l
 import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from '@maplibre/maplibre-react-native';
 import type { LatLng } from '@/lib/geo';
 import { fixed, size, space } from '@/theme/tokens';
+import { splitAlpha } from '@/theme/color';
 import { clusterMarks } from '@/lib/riderClusters';
 import { norm, turnBetween, unwrapBearing } from '@/lib/rideCamera';
 import { canTilt, compassTop, followView, MAX_FOLLOW_ZOOM, MIN_FOLLOW_ZOOM, safeMove } from './cameraMove';
@@ -42,7 +43,7 @@ const BEARING_READ_MS = 100;
 /** If the map stays this far from the way it was told to face for this long, the camera is set again outright (see the effect below). */
 const OFF_DEG = 40, OFF_MS = 2000;
 
-function OsmMapView({ height, line: route, heat, track, trackBreaks, position, accuracy, waypoints, onWaypoint, riders, riderMarks, destination, guide, regroup, onTap, follow, focus, heading, arrowHeading, glideMs, covered, onPicker, pickFrom, onCenter, debug, pointer, dark: darkProp, onFullscreen, fullscreen, radius = 0, interactive = true }: OsmMapProps) {
+function OsmMapView({ height, line: route, heat, track, trackBreaks, position, accuracy, waypoints, onWaypoint, riders, riderMarks, destination, guide, regroup, onTap, follow, focus, heading, arrowHeading, glideMs, covered, onPicker, pickFrom, onCenter, debug, pointer, dark: darkProp, veil, onFullscreen, fullscreen, radius = 0, interactive = true }: OsmMapProps) {
   const dark = useMapDark(darkProp);
   const camera = useRef<CameraRef>(null);
   const [zoom, setZoom] = useState(FOLLOW_ZOOM);
@@ -156,6 +157,8 @@ function OsmMapView({ height, line: route, heat, track, trackBreaks, position, a
     <View onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} style={{ height: height === 'fill' ? undefined : height, flex: height === 'fill' ? 1 : undefined, borderRadius: radius, overflow: 'hidden' }}>
       <Map mapStyle={mapStyle} onDidFailLoadingMap={onLoadFailed} attribution={interactive} logo={interactive} attributionPosition={{ bottom: ornamentBottom, right: space[2] }} logoPosition={{ bottom: ornamentBottom, left: (insetMap ? 0 : coverLeft) + space[2] }} contentInset={inset} onDidFinishLoadingMap={fitOnFirstLoad} onRegionWillChange={(e) => { if (e.nativeEvent.userInteraction && follow) setFollowing(false); }} onRegionIsChanging={(e) => readBearing(e.nativeEvent.bearing)} onRegionDidChange={(e) => { const c = { lng: e.nativeEvent.center[0], lat: e.nativeEvent.center[1] }; onCenter?.(c); onViewChange({ center: c, bounds: e.nativeEvent.bounds }); setZoom(e.nativeEvent.zoom); bearingAt.current = 0; readBearing(e.nativeEvent.bearing); if (e.nativeEvent.userInteraction && follow) setFollowing(false); }} compassPosition={{ top: compassTop(covered?.topRight), right: space[3] }} style={{ flex: 1 }} dragPan={interactive} touchZoom={interactive && !(follow && following)} doubleTapZoom={interactive && !(follow && following)} onPress={onTap ? (e) => onTap({ lat: e.nativeEvent.lngLat[1], lng: e.nativeEvent.lngLat[0] }) : undefined}>
         <Camera ref={camera} initialViewState={pickFrom ? { center: [pickFrom.lng, pickFrom.lat], zoom: PICK_ZOOM, bearing: 0, padding: undefined } : follow && position ? { center: [position.lng, position.lat], zoom: view.zoom, pitch: view.pitch, bearing: heading ?? 0, padding } : bounds ? { bounds, padding: FIT_PADDING } : start.kind === 'bounds' ? { bounds: start.bounds, padding: FIT_PADDING } : { center: start.center, zoom: start.zoom }} />
+        {/* First of the app's layers, so it lies over the base map and under every line and dot drawn after it. */}
+        {veil ? <Layer id="veil" type="background" paint={{ 'background-color': splitAlpha(veil).color, 'background-opacity': splitAlpha(veil).alpha }} /> : null}
         <GeoJSONSource id="heat-dots" data={heatDots}><Layer id="heat-glow" type="heatmap" paint={heatPaint.glow as never} /></GeoJSONSource>
         <GeoJSONSource id="heat-lines" data={heatLines}>
           <Layer id="heat-halo" type="line" layout={heatLineLayout as never} paint={heatPaint.halo as never} />

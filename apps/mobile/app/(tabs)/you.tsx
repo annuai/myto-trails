@@ -18,7 +18,7 @@ import { asText, distanceKm } from '@/lib/units';
 import { yearRecap } from '@/lib/yearRecap';
 import { useProfile } from '@/store/profile';
 import { useDistanceUnit, useHomeCountry } from '@/store/region';
-import { totalKm, useRides } from '@/store/rides';
+import { useRides } from '@/store/rides';
 import { useTodos } from '@/store/todos';
 import { MARKS } from '@/lib/marks';
 import { useMarks } from '@/store/marks';
@@ -31,12 +31,12 @@ import { RiderBanner } from '@/ui/RiderBanner';
 import { BikeCard } from '@/ui/BikeCard';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
-import { Measure } from '@/ui/Measure';
 import { useSync, waitingCount } from '@/store/sync';
 import { PageTitle, SectionTitle } from '@/ui/Header';
 import { ListCard, Row } from '@/ui/ListCard';
 import { Columns } from '@/ui/Columns';
 import { Pronunciation } from '@/ui/Pronunciation';
+import { RiddenCard } from '@/features/ridden/RiddenCard';
 import { Screen } from '@/ui/Screen';
 import { SocialLinks } from '@/ui/SocialLinks';
 import { Text } from '@/ui/Text';
@@ -63,7 +63,6 @@ export default function You() {
   const sharedLinks = useLegacyLinks((s) => s.links.length);
   const [linksOpen, setLinksOpen] = useState(false);
   const marksHeld = useMarks((s) => MARKS.filter((m) => s.held[m.id]).length);
-  const real = rides.filter((r) => !r.sample).length;
   const docs = [licence && 'Licence', vehicle && 'Vehicle', contacts.length && `${contacts.length} contact${contacts.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
 
   const reportProblem = () => {
@@ -76,11 +75,7 @@ export default function You() {
       <PageTitle>You</PageTitle>
       {/* Portrait reads top to bottom: ridden, your bike, account, then what you keep. Account stays under the bike; landscape puts the settings on the right. */}
       <Columns rightStartsWithSection left={<>
-      <Card style={{ padding: space[6], gap: space[2] }}>
-        <Text variant="label" tone="muted">Ridden with Myto Moto</Text>
-        <Measure parts={distanceKm(totalKm(rides))} size="liveSecondary" />
-        <Text variant="label" tone="muted">{real} ride{real === 1 ? '' : 's'} recorded</Text>
-      </Card>
+      <RiddenCard rides={rides} onStart={() => router.push('/ride')} onOpen={() => router.push('/rides')} />
       {signedIn ? (
         <>
           <SectionTitle>Your bike</SectionTitle>

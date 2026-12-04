@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, View } from 'react-native';
+import { LayoutAnimation, Linking, Platform, UIManager, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BellRing, House, MapPin, Pause, Route as RouteIcon, Shuffle, Users } from 'lucide-react-native';
 import { CheckinSheet } from '@/features/CheckinSheet';
 import { DestinationOption } from '@/features/trip/DestinationOption';
+import { useReducedMotion } from '@/ui/motion';
+
 import { DestinationSheet } from '@/features/group/DestinationSheet';
 import { useDirections } from '@/features/ride/useDirections';
 import { StartBar, TrailHint } from '@/features/trip/RideStartActions';
@@ -64,6 +66,9 @@ import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { track } from '@/lib/analytics';
 
+// Android animates layout changes only once asked; without it the chosen card would jump open.
+if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.(true);
+
 type Check = { label: string; status: Status; word: string; go?: string };
 
 /** The phone's position as soon as there is one, or nothing after `ms`. */
@@ -82,7 +87,7 @@ export default function RideReady() {
   const router = useRouter();
   const home = usePlaces((s) => s.home);
   const { c: colors } = useTheme();
-  const { autostart, mode, checkin: checkinParam } = useLocalSearchParams<{ autostart?: string; mode?: string; checkin?: string }>();
+  const { autostart, mode, checkin: checkinParam, pick: pickParam } = useLocalSearchParams<{ autostart?: string; mode?: string; checkin?: string; pick?: string }>();
   const running = useRecorder((s) => s.status === 'running');
   const [source, setSource] = useState<'gps' | 'sim'>('gps');
   /** A simulated ride with a made-up group riding the test route, for trying the live map, the turns and the group on one phone. */
@@ -181,11 +186,11 @@ export default function RideReady() {
     ...(loneTrail ? [{ key: 'trail', title: loneTrail.name, sub: 'Your next ride', trail: loneTrail, word: 'Start ride', chip: { status: loneTrail.status, label: loneTrail.statusLabel }, onStart: () => { rideLoneTrail(loneTrail); void start(); } }] : []),
     ...(gpxTrack ? [{ key: 'track', title: gpxTrack.name, sub: 'Imported track, for this ride only', word: 'Start ride', onStart: () => { useGuideTarget.getState().clear(); useLegs.getState().start({ adhoc: [gpxTrack] }); void start(); } }] : []),
     // A place of their own: the road to it, and how long it takes, show on the map before the ride starts.
-    ...(source === 'gps' ? [{ key: 'place', title: 'Set a destination', sub: dest ? dest.name : 'Pick a place and see the road, and how long it takes.', word: dest ? 'Start ride' : 'Choose a place first', onStart: () => { if (dest) { useLegs.getState().clear(); void start(); } } }] : []),
+    ...(source === 'gps' ? [{ key: 'place', title: 'Set a destination', sub: dest ? dest.name : 'Pick a place and see the road, and how long it takes.', word: dest ? `Ride to ${dest.name}` : 'Choose a place first', onStart: () => { if (dest) { useLegs.getState().clear(); void start(); } } }] : []),
     // A random place of a chosen terrain, set as the destination the same way "Set a destination" sets one (see lib/getLost).
-    ...(source === 'gps' ? [{ key: 'lost', title: 'Get lost', sub: dest && lost ? `${dest.name} · ${terrainLabel(lost.terrain)}` : 'Pick a terrain and we pick the place. Totally random.', word: dest && lost ? 'Start ride' : 'Pick a terrain first', onStart: () => { if (dest && lost) { useLegs.getState().clear(); void start(); } } }] : []),
+    ...(source === 'gps' ? [{ key: 'lost', title: 'Get lost', sub: dest && lost ? `${dest.name} · ${terrainLabel(lost.terrain)}` : 'Pick a terrain and we pick the place. Totally random.', word: dest && lost ? `Ride to ${dest.name}` : 'Pick a terrain first', onStart: () => { if (dest && lost) { useLegs.getState().clear(); void start(); } } }] : []),
     // A trip day chosen for a start that never recorded must not follow another kind of ride, so those choices drop it.
-    { key: 'free', title: 'Roam free', sub: 'Nowhere to be. Ride wherever the road pulls you.', word: 'Start ride', onStart: () => { useTrailStore.getState().cancelPlan(); useGuideTarget.getState().clear(); useLegs.getState().clear(); void start(); } },
+    { key: 'free', title: 'Roam free', sub: 'Nowhere to be. Ride wherever the road pulls you.', word: 'Start roaming', onStart: () => { useTrailStore.getState().cancelPlan(); useGuideTarget.getState().clear(); useLegs.getState().clear(); void start(); } },
   ];
   // Planned rides first; with none, roaming is the quick answer and the rider opens "Set a destination" when they want one.
   // One greeting for the moment, from the day, the hour and the rider's usual times. It always fits on two lines.
@@ -239,6 +244,27 @@ export default function RideReady() {
     if (key === 'lost' && key !== chosen.key && !lost) setLostOpen(true);
   };
   const freeChoice = choices.find((c) => c.key === 'free')!;
+  const reduced = useReducedMotion();
+  // The chosen card opens and the others close in one soft move rather than a jump.
+  const choose = (key: string) => { if (!reduced) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); select(key); };
+  // A ride type picked on the tab bar's Ride dial (`pick`) is chosen and started in one go. The start waits a render so it starts the choice just made, not the one before; a place or
+  // terrain not yet given opens its sheet instead, and the rider presses Start once it is set.
+  const startNext = useRef<string>(undefined);
+  const pick = (key: string) => {
+    choose(key);
+    if (key === 'place' && (!dest || lost)) { setDestOpen(true); return; }
+    if (key === 'lost' && !lost) return;
+    if (key === chosen.key) chosen.onStart();
+    else startNext.current = key;
+  };
+  useEffect(() => { if (startNext.current && chosen.key === startNext.current) { startNext.current = undefined; chosen.onStart(); } });
+  // Once per opening, after the first paint: a pick for a kind of ride this screen does not offer now (Group mode, a simulated source) is left to the rider.
+  useEffect(() => {
+    if (!pickParam || running || groupMode || !choices.some((c) => c.key === pickParam)) return;
+    const t = setTimeout(() => pick(pickParam), 0);
+    return () => clearTimeout(t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- the pick is the reason this screen was opened, applied once; later choices are the rider's
+
   const signIn = () => { setSignInProblem(undefined); startSignIn('/ride').catch((e: Error) => setSignInProblem(e.message)); };
 
   return (
@@ -271,11 +297,11 @@ export default function RideReady() {
       ) : null}
       {!groupMode && choices.length > 1 ? <View accessibilityRole="radiogroup" style={{ gap: space[3] }}>
         {choices.map((c) => (
-          <DestinationOption key={c.key} title={c.title} sub={c.sub} selected={c.key === chosen.key} onSelect={() => select(c.key)}>
+          <DestinationOption key={c.key} title={c.title} sub={c.sub} tint={c.key === 'place' ? 'sage' : c.key === 'lost' ? 'clay' : c.key === 'free' ? 'sand' : 'sky'} selected={c.key === chosen.key} onSelect={() => choose(c.key)}>
             {c.chip ? <View style={{ flexDirection: 'row' }}><StatusChip status={c.chip.status} label={c.chip.label} /></View> : null}
-            {c.key === 'lost' && c.key === chosen.key ? <Button variant="soft" onCard icon={Shuffle} arrow label={dest ? 'Somewhere else?' : 'Pick a terrain'} onPress={() => (dest ? setDestOpen(true) : setLostOpen(true))} /> : null}
-            {c.key === 'place' && c.key === chosen.key ? <Button variant="soft" onCard icon={MapPin} arrow label={dest ? 'Somewhere else?' : 'Where to?'} onPress={() => setDestOpen(true)} /> : null}
-            {c.key === chosen.key && c.trail ? <TrailHint slug={c.trail.slug} onNavigate={() => { c.onNavigate?.(); }} /> : null}
+            {c.key === 'lost' ? <Button variant="soft" onCard icon={Shuffle} arrow label={dest ? 'Somewhere else?' : 'Pick a terrain'} onPress={() => (dest ? setDestOpen(true) : setLostOpen(true))} /> : null}
+            {c.key === 'place' ? <Button variant="soft" onCard icon={MapPin} arrow label={dest ? 'Somewhere else?' : 'Where to?'} onPress={() => setDestOpen(true)} /> : null}
+            {c.trail ? <TrailHint slug={c.trail.slug} onNavigate={() => { c.onNavigate?.(); }} /> : null}
           </DestinationOption>
         ))}
       </View> : null}

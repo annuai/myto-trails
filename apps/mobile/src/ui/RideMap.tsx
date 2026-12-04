@@ -16,6 +16,8 @@ type Props = {
   height?: number;
   radius?: number;
   dark?: boolean;
+  /** Fades the streets back under the route (`OsmMap`'s `veil`). */
+  veil?: string;
   /** Tint of the drawn route shown while the map loads, and when a ride has too few points for one. */
   tint?: Tint | 'night';
   /** Called when the map is tapped, to open it larger. Not offered for a ride with too few points for a map. */
@@ -32,7 +34,7 @@ type Props = {
  * through (a tap can open it larger, see `onPress`), so the page behind it still scrolls. The map mounts after the first paint, and a ride with fewer
  * than two points keeps the drawn route.
  */
-export function RideMap({ points, breaks, waypoints, height = media.mapCard, radius = 0, dark, tint = 'sky', ink, onPress }: Props) {
+export function RideMap({ points, breaks, waypoints, height = media.mapCard, radius = 0, dark, veil, tint = 'sky', ink, onPress }: Props) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setMounted(true), 0);
@@ -57,7 +59,7 @@ export function RideMap({ points, breaks, waypoints, height = media.mapCard, rad
     <View pointerEvents="none" style={{ height }}>
       {mounted ? (
         <OsmMap
-          height={height} radius={radius} dark={dark} interactive={false}
+          height={height} radius={radius} dark={dark} veil={veil} interactive={false}
           track={frame ? frame.track : points} trackBreaks={frame ? frame.breaks : breaks}
           line={frame ? points : undefined} position={frame?.head}
           waypoints={frame ? frame.passed.map((i) => waypoints![i]!) : waypoints}

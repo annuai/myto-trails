@@ -4,10 +4,10 @@ import { BIKE_CATEGORIES } from '@moto-trails/domain';
 import { useBikeMakes, useBikeModels } from '@/api/useApi';
 import type { BikeModel } from '@/api/types';
 import { radius, space } from '@/theme/tokens';
-import { useTheme } from '@/theme/ThemeProvider';
 import { BikeImage } from './BikeImage';
 import { bikeImage } from './BikeImage.tokens';
 import { Button } from './Button';
+import { Surface } from './Card';
 import { ChoiceChip } from './Chip';
 import { Field } from './Field';
 import { ScalePressable } from './motion';
@@ -19,15 +19,16 @@ const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const rowsOf = <T,>(items: T[]) => Array.from({ length: Math.ceil(items.length / COLUMNS) }, (_, i) => items.slice(i * COLUMNS, (i + 1) * COLUMNS));
 
 function Card({ model, onPick }: { model: BikeModel; onPick: (m: BikeModel) => void }) {
-  const { c } = useTheme();
   const name = `${model.make} ${model.model}`;
   return (
-    <ScalePressable scaleTo={0.97} accessibilityRole="button" accessibilityLabel={name} onPress={() => onPick(model)} style={{ flex: 1, backgroundColor: c.card, borderRadius: radius.control, padding: space[2], gap: space[2] }}>
+    <ScalePressable scaleTo={0.97} accessibilityRole="button" accessibilityLabel={name} onPress={() => onPick(model)} style={{ flex: 1 }}>
+      <Surface corner={radius.control} style={{ flex: 1, padding: space[2], gap: space[2] }}>
       <BikeImage preset={model.image} want={CARD_WIDTH} label={name} />
       <View style={{ paddingHorizontal: space[1], paddingBottom: space[1] }}>
         <Text variant="label" tone="muted">{model.make}</Text>
         <Text variant="labelMedium" numberOfLines={2}>{model.model}</Text>
       </View>
+      </Surface>
     </ScalePressable>
   );
 }

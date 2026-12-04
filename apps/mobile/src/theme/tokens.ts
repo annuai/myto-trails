@@ -31,7 +31,6 @@ export const scrim = { edge: 'rgba(0,0,0,0.7)', edgeClear: 'rgba(0,0,0,0)', shee
 export const shadow = {
   bar: { shadowColor: fixed.shadow, shadowOpacity: 0.1, shadowRadius: 24, shadowOffset: { width: 0, height: space[1] }, elevation: 8 },
   ride: { shadowColor: fixed.shadow, shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: space[1] } },
-  header: { shadowColor: fixed.shadow, shadowRadius: 24, shadowOffset: { width: 0, height: space[1] } },
   record: { shadowColor: fixed.shadow, shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: space[1] - 1 } },
   /** A card that sits above the list it belongs to, such as the Add a stop card. */
   lift: { shadowColor: fixed.shadow, shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: space[1] }, elevation: 4 },
@@ -53,6 +52,8 @@ export const motion = {
   traceDelay: 700,
   /** The one spring: an odometer or a needle, a physical thing with a little overshoot (about 4 percent). */
   settle: { damping: 14, stiffness: 180, mass: 1 },
+  /** Springier looks (theme `enterSpring`): a block arriving on the page or an indicator sliding, settling with a small give and no wobble. */
+  arrive: { damping: 18, stiffness: 170, mass: 1 },
   /** Skeleton rows only show after a wait, so a fast load never flashes. */
   skeletonDelay: 300,
   /** A new mark's card waits this long before it shows (so a ride's ink finishes first), then stays for `markHold`. */

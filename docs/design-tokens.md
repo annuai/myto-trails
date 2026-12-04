@@ -24,7 +24,7 @@ A screen should need almost no numbers of its own: it picks components and passe
 | `layout` | `columnMin` 280, `barMax` 520, `wideMax` 560, `frame` 430, `frameLandscape` 932 | Widest a bar or sheet gets; the web test frame |
 | `opacity` | `overlay`, `pressed`, `disabled`, `stale` | Dimmed and pressed states |
 | `scrim` | `sheet`, `hold`, `track`, `clear` | Translucent colours over other things |
-| `shadow` | `bar`, `ride`, `record`, `header` | Floating things. Spread one into a style |
+| `shadow` | `bar`, `ride`, `record`, `lift` (the header's is the theme's `header` recipe) | Floating things. Spread one into a style |
 | `type` | `hero`, `title`, `section`, `body`, `label`, `caption`, `data`, `live`, `liveCompact`, `liveSecondary`, `liveSecondaryCompact`, … | Text. Use `<Text variant="…">`, not font sizes |
 | `motion` | `duration` (tap 100, quick 160, base 240, slow 400, scene 700, trace 1400), `ease` (standard, arrive, exit), `stagger`, `settle`, and a few waits and holds | How things move. Never write a duration or a curve in a screen: `Easing.bezier(...motion.ease.arrive)`, `motion.duration.base`. Plan: `docs/superpowers/plans/2026-11-09-delight-and-motion.md` |
 | `font` | families | Only inside `type` and `Text` |
@@ -62,9 +62,13 @@ The values live in `packages/tokens/src/mobile.ts`:
 
 Not converted on purpose: the 7% ink tint behind the pull-down quote (`PullQuote`), and strokes and text that use `fixed.ink` (the route line on the share card, map waypoint rings, a label on a white pin).
 
+## Themes
+
+A theme (`src/theme/themes.ts`) is a palette per mode, the text styles, how motion feels, and a small recipe per component (`button`, `card`, `hero`, `title`, `page`, `tabBar`, `progress`); `useTheme()` returns it as `theme` beside `c`. **Geometry is not themed:** `space`, `size`, `radius`, `media` and `layout` stay static, so every style keeps Myto's rhythm and touch targets. Survey is the look from before themes (`themes.test.ts` holds it there); Contour (`packages/tokens/src/contour.ts` for colours) is `extendTheme(survey, {...})` and is `defaultTheme`. The rider's pick is `useAppearance().style`, never asked at onboarding; an unknown id falls back to `defaultTheme`, so removing a theme is deleting its entry in `themes`. Gradients are warm (a hint of the brand red), never blue. **New theme:** colours in `packages/tokens`, one `extendTheme` call, one entry in `themes`; `contrast.test.ts` then holds it to every bar below in both modes. **New look for a component:** add a field to its recipe with Survey's current behaviour as the value, then read it in the component; screens never read recipes. **Surfaces:** every raised card, tile and field is a `Surface` (`ui/Card.tsx`), which draws `recipes.card` (lit `rim`, coloured `lift`); floating dialogs and toasts take only its edge (`useSurfaceEdge`). Painting `c.card` by hand leaves a flat box among lit ones. The Dash action cards fill with `tintFill` (a gradient in Contour, the plain `cardTint` in Survey). The live ride screen (always dark) fills its controls with `controlFill` and the cards over its map with `hudFill`, lit warm from the top left in Contour, with Stop on `recordFill`; a pressed control drops to the flat pressed colour. Contour lines are seeded rings around two peaks (`ui/contourPaths.ts`), on the page top only, fading downward: a second set on a card reads as scribble. A full marching-squares terrain was tried and dropped (denser, read darker). Themes are constants, lines are SVG worked out once on layout, and nothing animates after a page has arrived.
+
 ## Colour contrast (`theme/contrast.test.ts`)
 
-The test computes WCAG 2.2 ratios for every text tone on every surface, in both themes: text 4.5:1, icons and outlines 3:1, `onInk` on the ink fill 7:1. Two tokens exist because of it: `tabLabel` (the unselected labels of the tab bar: `muted` is 5.7:1 on the bar, `tabLabel` 7.7:1) and `edge` (the resting outline of a text box, 3:1; `line` is only for dividers).
+The test computes WCAG 2.2 ratios for every text tone on every surface, for every theme in both modes (and on every stop of the hero skies, the accent fill and the always-dark `nightFill`): text 4.5:1, icons and outlines 3:1, `onInk` on the ink fill 7:1. Two tokens exist because of it: `tabLabel` (the unselected labels of the tab bar: `muted` is 5.7:1 on the bar, `tabLabel` 7.7:1) and `edge` (the resting outline of a text box, 3:1; `line` is only for dividers).
 
 ## Rules
 

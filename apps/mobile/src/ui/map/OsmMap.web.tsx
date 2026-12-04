@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { Box, LocateFixed, Map as FlatMap, Maximize2, Minimize2, Users } from 'lucide-react-native';
 import type { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
 import type { LatLng } from '@/lib/geo';
+import { splitAlpha } from '@/theme/color';
 import { fixed, size, space } from '@/theme/tokens';
 import { clusterMarks } from '@/lib/riderClusters';
 import { unwrapBearing } from '@/lib/rideCamera';
@@ -30,7 +31,7 @@ const lineFeature = (pts?: LatLng[]) => ({ type: 'Feature' as const, properties:
 const pointsFeature = (pts: LatLng[] = []) => ({ type: 'FeatureCollection' as const, features: pts.map((p) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: [p.lng, p.lat] } })) });
 
 /** OpenStreetMap through MapLibre GL, the same stack as the website. Two-finger or Ctrl+scroll to move, so it never traps page scrolling. */
-function OsmMapView({ height, line, heat, track, trackBreaks, position, accuracy, waypoints, onWaypoint, riders, riderMarks, destination, guide, regroup, onTap, follow, focus, heading, arrowHeading, glideMs, covered, onPicker, pickFrom, onCenter, pointer, dark: darkProp, onFullscreen, fullscreen, radius = 0, interactive = true }: OsmMapProps) {
+function OsmMapView({ height, line, heat, track, trackBreaks, position, accuracy, waypoints, onWaypoint, riders, riderMarks, destination, guide, regroup, onTap, follow, focus, heading, arrowHeading, glideMs, covered, onPicker, pickFrom, onCenter, pointer, dark: darkProp, veil, onFullscreen, fullscreen, radius = 0, interactive = true }: OsmMapProps) {
   const dark = useMapDark(darkProp);
   const box = useRef<HTMLDivElement>(null);
   const coverTop = covered?.top ?? 0, coverBottom = covered?.bottom ?? 0, coverLeft = covered?.left ?? 0;
@@ -105,6 +106,8 @@ function OsmMapView({ height, line, heat, track, trackBreaks, position, accuracy
         });
         m.on('error', (e) => setProblem(e.error?.message?.slice(0, 120) ?? 'The map reported an error.'));
         m.on('load', () => {
+          // Added first, so it lies over the base map and under every line and dot that follows; it stays clear until `veil` is set.
+          m.addLayer({ id: 'veil', type: 'background', paint: { 'background-color': fixed.white, 'background-opacity': 0 } });
           m.addSource('heat-dots', { type: 'geojson', data: heatDotFeatures() });
           m.addSource('heat-lines', { type: 'geojson', data: heatLineFeatures() });
           m.addLayer({ id: 'heat-glow', type: 'heatmap', source: 'heat-dots', paint: heatPaints(dark).glow as never });
@@ -156,6 +159,7 @@ function OsmMapView({ height, line, heat, track, trackBreaks, position, accuracy
     (m.getSource('riders') as GeoJSONSource).setData(pointsFeature(riders));
     (m.getSource('regroup') as GeoJSONSource).setData(pointsFeature(regroup ? [regroup] : []));
     if (m.getLayer('osm')) m.setPaintProperty('osm', 'raster-brightness-max', dark ? 0.6 : 1);
+    if (m.getLayer('veil')) { const v = veil ? splitAlpha(veil) : { color: fixed.white, alpha: 0 }; m.setPaintProperty('veil', 'background-color', v.color); m.setPaintProperty('veil', 'background-opacity', v.alpha); }
     const look = followView({ tilted, zoom: zoomTarget.current, covered: { top: coverTop, bottom: coverBottom, left: coverLeft }, height: viewHeight });
     if (follow && position) { if (followingRef.current) m.easeTo({ center: [position.lng, position.lat], zoom: look.zoom, pitch: look.pitch, bearing: heading === undefined ? m.getBearing() : unwrapBearing(m.getBearing(), heading), padding: look.padding, duration: glideMs ?? 500, easing: (t) => t }); return; }
     const all = [...coords(line), ...coords(track), ...(heat?.lines.length ? heat.lines.flatMap((l) => l.points) : heat?.dots ?? []).map((p) => [p.lng, p.lat] as [number, number])];
@@ -167,7 +171,7 @@ function OsmMapView({ height, line, heat, track, trackBreaks, position, accuracy
       m.fitBounds(b, { padding: space[8], maxZoom: 15, animate: fitted.current });
       fitted.current = true;
     });
-  }, [ready, line, heat, track, trackBreaks, position, waypoints, riders, riderMarks, guide, regroup, follow, heading, glideMs, coverTop, coverBottom, coverLeft, viewHeight, tilted, dark]);
+  }, [ready, line, heat, track, trackBreaks, position, waypoints, riders, riderMarks, guide, regroup, follow, heading, glideMs, coverTop, coverBottom, coverLeft, viewHeight, tilted, dark, veil]);
 
   const recenter = () => {
     followingRef.current = true; setFollowing(true);

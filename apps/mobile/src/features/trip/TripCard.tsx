@@ -8,7 +8,7 @@ import type { Trip } from '@/store/trips';
 import { space } from '@/theme/tokens';
 import { Card } from '@/ui/Card';
 import { StatusChip } from '@/ui/Chip';
-import { ProgressBar } from '@/ui/HeroCard';
+import { ProgressBar, useHeroFill } from '@/ui/HeroCard';
 import { Icon } from '@/ui/Icon';
 import { ScalePressable } from '@/ui/motion';
 import { Text } from '@/ui/Text';
@@ -19,6 +19,7 @@ import { Text } from '@/ui/Text';
  * stand for one planned day of the trip rather than the trip as a whole.
  */
 export function TripCard({ trip, onOpen, eyebrow: label, dayIndex, footer }: { trip: Trip; onOpen: () => void; eyebrow?: string; dayIndex?: number; footer?: ReactNode }) {
+  const fill = useHeroFill();
   const today = todayISO();
   const status = tripStatus(trip, today);
   const todos = useTodos((s) => s.todos).filter((t) => t.tripId === trip.id);
@@ -26,7 +27,7 @@ export function TripCard({ trip, onOpen, eyebrow: label, dayIndex, footer }: { t
   const trail = dayTrail(dayIndex === undefined ? trip.days?.find((d) => dayTrail(d)) : trip.days?.[dayIndex]);
   const eyebrow = label ?? (status === 'active' ? `In progress · ${whenText(trip, today)}` : status === 'ready' ? 'Trip day' : `Next trip · ${whenText(trip, today)}`);
   return (
-    <Card style={{ gap: space[4] }}>
+    <Card fill={fill} style={{ gap: space[4] }}>
       <ScalePressable scaleTo={0.985} accessibilityRole="button" accessibilityLabel={`${trip.name}, ${eyebrow}. Open the trip`} onPress={onOpen} style={{ gap: space[3] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
           <Icon icon={CalendarClock} size={20} tone="muted" />

@@ -9,7 +9,8 @@
     "./trails.css": "./src/trails.css",
     "./contrast": "./src/contrast.ts",
     "./parse": "./src/parse.ts",
-    "./mobile": "./src/mobile.ts"
+    "./mobile": "./src/mobile.ts",
+    "./contour": "./src/contour.ts"
   },
   "scripts": {
     "test": "vitest run",
