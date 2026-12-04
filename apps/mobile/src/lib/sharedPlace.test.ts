@@ -56,5 +56,14 @@ describe('resolveSharedPlace', () => {
     expect(await resolveSharedPlace(shared, vi.fn().mockRejectedValue(new Error('offline')))).toEqual({ search: 'Cubbon Park Kasturba Rd, Bengaluru, Karnataka 560001' });
     expect(await resolveSharedPlace(SHORT, vi.fn().mockRejectedValue(new Error('offline')))).toBeUndefined();
   });
+  // A bare share from iPhone Google Maps (2026-12) lands on maps?q=Name&ftid=…: no coordinates and no /maps/place/, so it used to read as nothing.
+  it('searches the words in ?q= when a bare short link lands on a query address', async () => {
+    const get = reply('https://www.google.com/maps?q=Manchanabele,+Karnataka+562128&ftid=0x3bae37d25b2d365b:0x2a17cf212422a998&entry=gps&g_st=iw');
+    expect(await resolveSharedPlace('https://maps.app.goo.gl/M9dhUC9JZRUkXB6T9?g_st=iw', get)).toEqual({ search: 'Manchanabele, Karnataka 562128' });
+  });
+  it('reads coordinates in ?q= and the api=1 query= form', async () => {
+    expect(await resolveSharedPlace(SHORT, reply('https://maps.google.com/?q=12.9763,77.5929'))).toEqual({ point: { lat: 12.9763, lng: 77.5929 } });
+    expect(await resolveSharedPlace(SHORT, reply('https://www.google.com/maps/search/?api=1&query=Nandi+Hills'))).toEqual({ search: 'Nandi Hills' });
+  });
   it('is undefined for text that is not a place', async () => { expect(await resolveSharedPlace('hello', vi.fn())).toBeUndefined(); });
 });

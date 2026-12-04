@@ -32,6 +32,16 @@ export function nameFromMapsUrl(url: string): string | undefined {
   } catch { return undefined; }
 }
 
+/**
+ * The place in a query address (`maps?q=Name&ftid=…`, `maps/search/?api=1&query=Name`). A bare share from iPhone Google Maps lands on one of these
+ * with no coordinates and no /maps/place/. Read with a regex: React Native's URL has no working searchParams.
+ */
+export function queryFromMapsUrl(url: string): string | undefined {
+  const m = /[?&](?:q|query)=([^&#]*)/.exec(url);
+  if (!m) return undefined;
+  try { return decodeURIComponent(m[1].replace(/\+/g, ' ')).trim() || undefined; } catch { return undefined; }
+}
+
 /** Follows a short link's redirects and gives the address it ends on. A phone's fetch follows them, so `url` is the last one. */
 export async function fetchFinalUrl(url: string): Promise<{ url: string }> {
   const ctl = new AbortController();
@@ -69,6 +79,9 @@ export async function resolveSharedPlace(text: string, get: (url: string) => Pro
       if (point) return found(point, landed);
     } catch { /* offline or blocked: fall through to the words */ }
   }
-  const words = wordLines(text).join(' ') || nameFromMapsUrl(landed);
+  const query = queryFromMapsUrl(landed);
+  const queryPoint = query ? parseCoordinates(query) : undefined;
+  if (queryPoint) return found(queryPoint, landed);
+  const words = wordLines(text).join(' ') || nameFromMapsUrl(landed) || query;
   return words ? { search: words } : undefined;
 }
