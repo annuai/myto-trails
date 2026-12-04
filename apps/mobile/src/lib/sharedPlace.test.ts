@@ -50,10 +50,10 @@ describe('resolveSharedPlace', () => {
   });
   it('asks for a name search when the link lands with no coordinates', async () => {
     const r = await resolveSharedPlace(shared, reply('https://www.google.com/maps/place/Cubbon+Park/data=!4m2!3m1!1s0xabc'));
-    expect(r).toEqual({ search: 'Cubbon Park Kasturba Rd, Bengaluru, Karnataka 560001' });
+    expect(r).toEqual({ search: 'Cubbon Park, Kasturba Rd, Bengaluru, Karnataka 560001' });
   });
   it('gives up quietly when the link cannot be followed', async () => {
-    expect(await resolveSharedPlace(shared, vi.fn().mockRejectedValue(new Error('offline')))).toEqual({ search: 'Cubbon Park Kasturba Rd, Bengaluru, Karnataka 560001' });
+    expect(await resolveSharedPlace(shared, vi.fn().mockRejectedValue(new Error('offline')))).toEqual({ search: 'Cubbon Park, Kasturba Rd, Bengaluru, Karnataka 560001' });
     expect(await resolveSharedPlace(SHORT, vi.fn().mockRejectedValue(new Error('offline')))).toBeUndefined();
   });
   // A bare share from iPhone Google Maps (2026-12) lands on maps?q=Name&ftid=…: no coordinates and no /maps/place/, so it used to read as nothing.
@@ -64,6 +64,9 @@ describe('resolveSharedPlace', () => {
   it('reads coordinates in ?q= and the api=1 query= form', async () => {
     expect(await resolveSharedPlace(SHORT, reply('https://maps.google.com/?q=12.9763,77.5929'))).toEqual({ point: { lat: 12.9763, lng: 77.5929 } });
     expect(await resolveSharedPlace(SHORT, reply('https://www.google.com/maps/search/?api=1&query=Nandi+Hills'))).toEqual({ search: 'Nandi Hills' });
+  });
+  it('reads a dropped pin that lands on /maps/search/lat,+lng', async () => {
+    expect(await resolveSharedPlace(SHORT, reply('https://www.google.com/maps/search/12.866892,+77.334421?entry=tts'))).toEqual({ point: { lat: 12.866892, lng: 77.334421 } });
   });
   it('is undefined for text that is not a place', async () => { expect(await resolveSharedPlace('hello', vi.fn())).toBeUndefined(); });
 });

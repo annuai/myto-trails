@@ -33,11 +33,12 @@ export function nameFromMapsUrl(url: string): string | undefined {
 }
 
 /**
- * The place in a query address (`maps?q=Name&ftid=…`, `maps/search/?api=1&query=Name`). A bare share from iPhone Google Maps lands on one of these
+ * The place in a query address (`maps?q=Name&ftid=…`, `maps/search/?api=1&query=Name`, `maps/search/12.86,+77.33`). A bare share from iPhone Google Maps lands on one of these
  * with no coordinates and no /maps/place/. Read with a regex: React Native's URL has no working searchParams.
  */
 export function queryFromMapsUrl(url: string): string | undefined {
-  const m = /[?&](?:q|query)=([^&#]*)/.exec(url);
+  // A dropped pin often lands on /maps/search/12.86,+77.33 instead of ?q=.
+  const m = /[?&](?:q|query)=([^&#]*)/.exec(url) ?? /\/maps\/search\/([^/?#]+)/.exec(url);
   if (!m) return undefined;
   try { return decodeURIComponent(m[1].replace(/\+/g, ' ')).trim() || undefined; } catch { return undefined; }
 }
@@ -85,6 +86,7 @@ export async function resolveSharedPlace(text: string, get: (url: string) => Pro
   const query = queryFromMapsUrl(landed);
   const queryPoint = query ? parseCoordinates(query) : undefined;
   if (queryPoint) return found(queryPoint, landed);
-  const words = wordLines(text).join(' ') || nameFromMapsUrl(landed) || query;
+  // Lines join with commas so the name stays its own part for the step-down search (openSharedPlace).
+  const words = wordLines(text).join(', ') || nameFromMapsUrl(landed) || query;
   return words ? { search: words } : undefined;
 }

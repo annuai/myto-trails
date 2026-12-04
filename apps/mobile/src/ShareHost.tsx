@@ -27,8 +27,9 @@ export function ShareHost() {
   return (
     <Sheet open={!!failed} title="Could not find that place" onClose={() => setFailed(undefined)}>
       <Text variant="label" tone="muted">{failed?.searched
-        ? `Searched for “${failed.searched}” and found no place. Search a nearby town in Set a destination, or paste the coordinates.`
-        : 'Myto could not read a place from that link. Check the signal and share it again, or paste the coordinates in a place search.'}</Text>
+        ? `Searched for “${failed.searched}” and its area, and found no place.`
+        : 'Myto could not read a place from that link. Check the signal and share it again.'}</Text>
+      <Text variant="label" tone="muted">For the exact spot: in Google Maps, press and hold on the map to drop a pin there, then share the pin. Its link carries the coordinates.</Text>
       <Button variant="soft" label="OK" onPress={() => setFailed(undefined)} />
     </Sheet>
   );
