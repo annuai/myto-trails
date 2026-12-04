@@ -15,12 +15,13 @@ import { Text } from '@/ui/Text';
 export function NavigateChoiceHost() {
   const router = useRouter();
   const to = useNavigateChoice((s) => s.to);
+  const name = useNavigateChoice((s) => s.name);
   const close = useNavigateChoice((s) => s.close);
   const home = usePlaces((s) => s.home);
   return (
-    <Sheet open={!!to} title="Get to the start" onClose={close}>
-      <Text variant="label" tone="muted">Turn-by-turn directions to where the trail begins, on the ride screen with your map.</Text>
-      <Button icon={Navigation} label="Navigate with Myto" onPress={() => { if (to) { useGuideTarget.getState().set(to); if (useRecorder.getState().status === 'running') router.push('/ride/live'); else router.push({ pathname: '/ride', params: { autostart: '1' } }); } close(); }} />
+    <Sheet open={!!to} title={name ?? 'Get to the start'} onClose={close}>
+      <Text variant="label" tone="muted">{name ? 'Turn-by-turn directions here, on the ride screen with your map.' : 'Turn-by-turn directions to where the trail begins, on the ride screen with your map.'}</Text>
+      <Button icon={Navigation} label="Navigate with Myto" onPress={() => { if (to) { useGuideTarget.getState().set(name ? { ...to, name } : to); if (useRecorder.getState().status === 'running') router.push('/ride/live'); else router.push({ pathname: '/ride', params: { autostart: '1' } }); } close(); }} />
       {home ? <Button variant="soft" icon={House} label="Home" onPress={() => { goHome(router, home); close(); }} /> : null}
       <Button variant="soft" icon={Map} label="Open in Google Maps" onPress={() => { if (to) void Linking.openURL(mapsDirectionsUrl(to)).catch(() => undefined); close(); }} />
     </Sheet>

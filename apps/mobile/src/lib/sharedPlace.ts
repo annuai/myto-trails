@@ -1,0 +1,74 @@
+import type { LatLng } from '@/lib/geo';
+import { parseCoordinates } from '@/lib/parseCoordinates';
+
+/** What a share or a paste from Google Maps turned into: a spot (`point`, with the name when one is known), or only words to search for (`search`) when the link holds no coordinates. */
+export type SharedPlace = { point: LatLng; name?: string } | { search: string };
+
+const MAPS_URL = /https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|(?:www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)[^\s]*/i;
+/** Short links hold no coordinates themselves: they have to be followed to the long address they stand for. */
+const SHORT_URL = /^https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl)\//i;
+
+/** The Google Maps link inside shared or pasted text, minus the full stop or bracket a sentence puts after it. */
+export function findMapsUrl(text: string): string | undefined {
+  return MAPS_URL.exec(text)?.[0].replace(/[.,;:!?)\]]+$/, '');
+}
+
+/** The lines of shared text that are not a link (Maps shares "Name", "Address", then the link). */
+const wordLines = (text: string): string[] => text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/https?:\/\//i.test(l));
+
+/** The place's name from shared text: its first line, when that line is not a link. A bare link or a sentence with a link in it has none. */
+export function nameFromShare(text: string): string | undefined {
+  const first = text.split(/\r?\n/).map((l) => l.trim()).find(Boolean);
+  return first && !/https?:\/\//i.test(first) ? first : undefined;
+}
+
+/** The name in a `/maps/place/Name/` address; none for an address that is only coordinates. */
+export function nameFromMapsUrl(url: string): string | undefined {
+  const m = /\/maps\/place\/([^/@?]+)/.exec(url);
+  if (!m) return undefined;
+  try {
+    const name = decodeURIComponent(m[1].replace(/\+/g, ' ')).trim();
+    return name && !parseCoordinates(name) ? name : undefined;
+  } catch { return undefined; }
+}
+
+/** Follows a short link's redirects and gives the address it ends on. A phone's fetch follows them, so `url` is the last one. */
+export async function fetchFinalUrl(url: string): Promise<{ url: string }> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const res = await fetch(url, { signal: ctl.signal });
+    return { url: res.url || url };
+  } finally { clearTimeout(t); }
+}
+
+/**
+ * Turns what Google Maps shares or a rider pastes into a place. Coordinates and long links are read on the spot. A short link (maps.app.goo.gl) is
+ * followed to its long address first, which needs a signal. When the address still holds no coordinates (a named place) the shared words come back as
+ * `search`, for our own place search: Google's place data is not used (its terms bar storing it or pairing it with our router).
+ * `undefined` when the text is not a place at all, or a short link could not be followed and there are no words to search.
+ */
+export async function resolveSharedPlace(text: string, get: (url: string) => Promise<{ url: string }> = fetchFinalUrl): Promise<SharedPlace | undefined> {
+  const url = findMapsUrl(text);
+  if (!url) {
+    const point = parseCoordinates(text);
+    return point ? { point } : undefined;
+  }
+  const shared = nameFromShare(text);
+  const found = (point: LatLng, from: string): SharedPlace => {
+    const name = shared ?? nameFromMapsUrl(from);
+    return name ? { point, name } : { point };
+  };
+  const direct = parseCoordinates(url);
+  if (direct) return found(direct, url);
+  let landed = url;
+  if (SHORT_URL.test(url)) {
+    try {
+      landed = (await get(url)).url;
+      const point = parseCoordinates(landed);
+      if (point) return found(point, landed);
+    } catch { /* offline or blocked: fall through to the words */ }
+  }
+  const words = wordLines(text).join(' ') || nameFromMapsUrl(landed);
+  return words ? { search: words } : undefined;
+}
