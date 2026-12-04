@@ -4,7 +4,7 @@ import { randomInt } from "node:crypto";
 import type { Sql } from "postgres";
 import { cleanBody, LINK } from "../community/comments";
 import { isMember } from "../community/members";
-import { writeGpx } from "../gpx/write";
+import { writeGpx } from "../../lib/gpx/write";
 
 const ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const ID = /^[a-z2-9]{10}$/;

@@ -46,6 +46,7 @@ Canonical host: `https://moto-trails.com` (independent site; other hostnames 301
 | State | `/regions/{state}` | Indexable only if ≥ 3 published trails; otherwise `noindex` and redirect-free |
 | District | `/regions/{state}/{district}` | Same rule |
 | GPX | `/trails/{slug}/gpx` | Auth-free for allowed trails, rate-limited, `Content-Disposition: attachment` |
+| GPX editor | `/gpx-editor` | Own slim header, no site header or footer (`layout/SiteChrome`, chosen by route segment because on its own host the page is at `/`). Static; the file stays in the browser, saved there for 7 days so a refresh loses nothing; replay blocked |
 
 Rationale for flat trail slugs vs `/trails/kerala/…`: geography changes (districts split, a trail spans two states) and the URL would have to change with it. Landing pages under `/regions` supply the geographical hierarchy for SEO without making trail URLs fragile.
 

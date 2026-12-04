@@ -99,3 +99,11 @@ export function pageView(pathname: string): void {
   if (!allowed && client.sessionRecordingStarted()) client.stopSessionRecording();
   client.capture("$pageview");
 }
+
+/** What the GPX editor reports: that an action happened, never a file name, route name or coordinate. */
+export type GpxEditorAction = (typeof ANALYTICS_EVENTS)["gpx_editor_action"]["action"][number];
+
+/** Counts one GPX editor action. Does nothing while analytics is off or still starting. */
+export function trackEditorAction(action: GpxEditorAction): void {
+  client?.capture("gpx_editor_action", { action });
+}

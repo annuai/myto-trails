@@ -5,10 +5,12 @@ import { notFound, redirect } from "next/navigation";
 import { Stepper } from "@/features/submit/Stepper";
 import { WizardForm } from "@/features/submit/WizardForm";
 import type { PhotoRow } from "@/features/submit/PhotoUpload";
+import { editorLinks } from "@/lib/gpx-editor-links";
 import { STEPS, STEP_FIELDS, MAX_PHOTOS, type Step } from "@/server/submissions/schema";
 import { requireUser } from "@/server/auth/session";
 import { getSql } from "@/server/db/client";
 import { getMine, listStates, photoPreviews } from "@/server/submissions/service";
+import { Notice } from "@/ui/Notice/Notice";
 import { attachRouteAction, autosaveStepAction, saveStepAction } from "../../actions";
 
 export const instant = false;
@@ -16,8 +18,9 @@ export const metadata: Metadata = { title: "Submit a trail", robots: { index: fa
 
 const KEYS = { 1: "basics", 2: "route", 3: "details", 4: "access", 5: "photos", 6: "review" } as const;
 
-export default async function StepPage({ params }: PageProps<"/submit/[id]/[step]">) {
+export default async function StepPage({ params, searchParams }: PageProps<"/submit/[id]/[step]">) {
   const { id, step: stepParam } = await params;
+  const { from } = await searchParams;
   const step = Number(stepParam);
   if (!(STEPS as readonly number[]).includes(step)) notFound();
   const user = await requireUser(`/submit/${id}/${step}`);
@@ -40,6 +43,9 @@ export default async function StepPage({ params }: PageProps<"/submit/[id]/[step
     <section className="flex flex-col gap-8 py-8">
       <h1 className="text-3xl font-semibold leading-tight">{STEP_FIELDS[step as Step]}</h1>
       <Stepper id={id} current={step as Step} furthest={Math.max(submission.step, step)} />
+      {from === "editor" && submission.route ? (
+        <Notice tone="info" title="Your GPX from the editor is attached to step 2. Start with the basics." />
+      ) : null}
       {submission.moderatorFeedback ? (
         <div role="status" className="max-w-prose border-l-4 border-status-caution py-1 pl-4">
           <p className="font-medium">A moderator asked for changes</p>
@@ -57,6 +63,7 @@ export default async function StepPage({ params }: PageProps<"/submit/[id]/[step
           photos,
           maxPhotos: MAX_PHOTOS,
           attachRoute: attachRouteAction.bind(null, id),
+          editorHref: editorLinks(process.env).editor,
         }}
         action={saveStepAction}
         autosave={autosaveStepAction}

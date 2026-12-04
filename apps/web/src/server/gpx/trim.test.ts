@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { trimTrack } from "./trim";
+import { trimTrack } from "../../lib/gpx/trim";
 
 // A straight line north along a meridian: 0.01 degrees of latitude is about 1.112 km.
 const line = (n: number) => Array.from({ length: n }, (_, i) => ({ lat: 12 + i * 0.001, lon: 77, ele: 800 + i }));

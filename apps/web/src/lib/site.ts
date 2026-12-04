@@ -1,6 +1,6 @@
 // The site's own address, from the environment.
 
-type SiteEnv = { SITE_URL?: string; NODE_ENV?: string; VERCEL_ENV?: string; VERCEL_URL?: string };
+export type SiteEnv = { SITE_URL?: string; GPX_EDITOR_URL?: string; NODE_ENV?: string; VERCEL_ENV?: string; VERCEL_URL?: string };
 
 /** The site's base address: SITE_URL, else the Vercel preview address. Production without SITE_URL is an error. */
 export function getSiteUrl(env: SiteEnv): string {
@@ -11,6 +11,16 @@ export function getSiteUrl(env: SiteEnv): string {
   }
   if (env.NODE_ENV === "production" && !raw.startsWith("https://")) {
     throw new Error("SITE_URL must use https in production");
+  }
+  return raw.replace(/\/+$/, "");
+}
+
+/** The GPX editor's address: GPX_EDITOR_URL when it has its own host, else `/gpx-editor` on the site. Production needs https. */
+export function getGpxEditorUrl(env: SiteEnv): string {
+  const raw = env.GPX_EDITOR_URL?.trim();
+  if (!raw) return `${getSiteUrl(env)}/gpx-editor`;
+  if (env.NODE_ENV === "production" && !raw.startsWith("https://")) {
+    throw new Error("GPX_EDITOR_URL must use https in production");
   }
   return raw.replace(/\/+$/, "");
 }

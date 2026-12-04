@@ -1,4 +1,4 @@
-// The root layout of every page: fonts, the site header and footer, analytics and the default metadata.
+// The root layout of every page: fonts, the site header and footer (not on the GPX editor), analytics and the default metadata.
 
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Michroma } from "next/font/google";
@@ -7,6 +7,7 @@ import { Analytics } from "@/layout/Analytics";
 import { HeaderAccount } from "@/layout/HeaderAccount";
 import { FooterBanner } from "@/layout/FooterBanner";
 import { SiteFooter } from "@/layout/SiteFooter";
+import { SiteChrome } from "@/layout/SiteChrome";
 import { SiteHeader } from "@/layout/SiteHeader";
 import { getSiteUrl } from "@/lib/site";
 import { NavProgress } from "@/ui/NavProgress/NavProgress";
@@ -32,19 +33,31 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <Analytics />
         </Suspense>
-        <SiteHeader
-          account={
-            // data-ph-mask: session replay never shows the rider's name or email (lib/analytics).
-            <span data-ph-mask className="contents">
-              <Suspense fallback={null}>
-                <HeaderAccount />
-              </Suspense>
-            </span>
+        {/* Both branches hold {children}; only the chosen one is rendered. */}
+        <SiteChrome
+          site={
+            <>
+              <SiteHeader
+                account={
+                  // data-ph-mask: session replay never shows the rider's name or email (lib/analytics).
+                  <span data-ph-mask className="contents">
+                    <Suspense fallback={null}>
+                      <HeaderAccount />
+                    </Suspense>
+                  </span>
+                }
+              />
+              <main className="container-wide w-full flex-1">{children}</main>
+              <SiteFooter />
+              <FooterBanner />
+            </>
+          }
+          workspace={
+            <main data-workspace className="flex flex-1 flex-col">
+              {children}
+            </main>
           }
         />
-        <main className="container-wide w-full flex-1">{children}</main>
-        <SiteFooter />
-        <FooterBanner />
       </body>
     </html>
   );

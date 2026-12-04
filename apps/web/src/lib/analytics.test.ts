@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CaptureResult } from "posthog-js";
-import { analyticsConfig, scrubCapture, scrubUrl } from "./analytics";
+import { analyticsConfig, initAnalytics, scrubCapture, scrubUrl, trackEditorAction } from "./analytics";
+
+const posthog = vi.hoisted(() => ({ init: vi.fn(), capture: vi.fn() }));
+vi.mock("posthog-js", () => ({ default: posthog }));
 
 const SITE = "https://myto.example";
 const ev = (event: string, properties: Record<string, unknown>) => ({ uuid: "u", event, properties }) as unknown as CaptureResult;
@@ -48,5 +51,19 @@ describe("analyticsConfig", () => {
     const c = analyticsConfig(SITE);
     expect(c).toMatchObject({ api_host: "/ingest", persistence: "memory", person_profiles: "never", autocapture: false, capture_pageview: false, disable_session_recording: true });
     expect(c.session_recording).toMatchObject({ maskAllInputs: true, maskTextSelector: "[data-ph-mask]", recordHeaders: false, recordBody: false });
+  });
+});
+
+describe("trackEditorAction", () => {
+  it("sends only the action name, and nothing before analytics has started", async () => {
+    trackEditorAction("import");
+    expect(posthog.capture).not.toHaveBeenCalled();
+    vi.stubGlobal("window", { location: { origin: SITE } });
+    await initAnalytics("phc_x");
+    trackEditorAction("handoff");
+    expect(posthog.capture.mock.calls).toEqual([["gpx_editor_action", { action: "handoff" }]]);
+    vi.unstubAllGlobals();
+    // The scrubber lets it through as it is.
+    expect(scrubCapture(ev("gpx_editor_action", { action: "export", name: "Home ride" }), SITE)?.properties).toEqual({ action: "export", $geoip_disable: true });
   });
 });

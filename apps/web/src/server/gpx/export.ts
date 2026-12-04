@@ -5,8 +5,8 @@ import type { Sql } from "postgres";
 import { getSql, withPublicRole } from "../db/client";
 import { queryTrailBySlug } from "../queries/trails.sql";
 import type { StorageProvider } from "../storage";
-import { parseGpx } from "./parse";
-import { writeGpx } from "./write";
+import { parseGpx } from "../../lib/gpx/parse";
+import { writeGpx } from "../../lib/gpx/write";
 
 /** The file with its name, or the reason there is none. */
 export type GpxExportResult =
@@ -59,8 +59,9 @@ export async function buildGpxExport(i: { sql?: Sql; storage: StorageProvider; s
     description,
     link: page,
     copyright: "Moto Trails contributors",
-    points: parsed.tracks.flat(),
-    waypoints: parsed.waypoints,
+    // Picked field by field: a public download must never gain times or notes, whatever the stored copy holds.
+    points: parsed.tracks.flat().map(({ lat, lon, ele }) => ({ lat, lon, ele })),
+    waypoints: parsed.waypoints.map(({ lat, lon, name }) => ({ lat, lon, name })),
   });
   await sql`update gpx_file set download_count = download_count + 1 where id = ${file.id}`;
   return { ok: true, filename: `${i.slug}.gpx`, xml };

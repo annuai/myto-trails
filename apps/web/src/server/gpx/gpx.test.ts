@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { analyzeTrack, simplify } from "./analyze";
-import { line, makeGpx } from "./fixtures";
-import { parseGpx } from "./parse";
-import { writeGpx } from "./write";
+import { analyzeTrack } from "./analyze";
+import { line, makeGpx } from "../../lib/gpx/fixtures";
+import { parseGpx } from "../../lib/gpx/parse";
+import { simplify } from "../../lib/gpx/rules";
+import { writeGpx } from "../../lib/gpx/write";
 
 const parsedPoints = (xml: string) => {
   const r = parseGpx(xml);

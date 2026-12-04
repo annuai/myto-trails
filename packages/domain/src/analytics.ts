@@ -15,6 +15,7 @@ export const ANALYTICS_EVENTS = {
   trail_viewed: { trail: "slug" },
   fix_it_opened: { guide: "slug" },
   offline_region_downloaded: { region: "slug" },
+  gpx_editor_action: { action: ["import", "sample", "export", "handoff"] },
 } as const satisfies Record<string, Record<string, Kind>>;
 
 export type AnalyticsEventName = keyof typeof ANALYTICS_EVENTS;
@@ -45,7 +46,7 @@ const PUBLIC_PREFIXES = new Set(["trails", "regions", "countries"]);
 /** Fixed words in the website's routes. Under any other prefix, a segment not in this list is an id and becomes `[id]`. */
 const STATIC_WORDS = new Set([
   "about", "account", "app", "auth", "check-email", "club", "comments", "confirm", "contributions", "countries", "delete", "deleted", "design",
-  "devices", "donate", "done", "download", "due", "event", "join", "moderate", "privacy", "questions", "regions", "report", "reports",
+  "devices", "donate", "done", "download", "due", "event", "from-editor", "gpx-editor", "join", "moderate", "privacy", "questions", "regions", "report", "reports",
   "responsible-riding", "riders", "route", "saved", "sign-in", "submit", "terms", "track", "trails", "users", "welcome",
 ]);
 const PUBLIC_SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -63,8 +64,8 @@ export function screenPattern(segments: readonly string[]): string {
   return "/" + segs.join("/");
 }
 
-/** Website pages that are never recorded by session replay: accounts, sign-in, moderation, private links and contributions. */
-export const REPLAY_BLOCKED_PREFIXES = ["account", "sign-in", "auth", "moderate", "track", "route", "join", "submit", "saved"] as const;
+/** Website pages that are never recorded by session replay: accounts, sign-in, moderation, private links, contributions and the GPX editor. */
+export const REPLAY_BLOCKED_PREFIXES = ["account", "sign-in", "auth", "moderate", "track", "route", "join", "submit", "saved", "gpx-editor"] as const;
 
 /** Whether session replay may record this page: false for the first path segment of any blocked prefix, such as account pages. */
 export function replayAllowed(pathname: string): boolean {

@@ -1,5 +1,5 @@
 import type { Sql } from "postgres";
-import { line, makeGpx } from "../gpx/fixtures";
+import { line, makeGpx } from "../../lib/gpx/fixtures";
 import { ingestGpx, insertRoute } from "../gpx/ingest";
 import { attachRoute, createDraft, saveStep, submit } from "../submissions/service";
 

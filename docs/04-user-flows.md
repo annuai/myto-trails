@@ -95,6 +95,8 @@ flowchart TD
   F -. autosave .-> Draft
 ```
 
+**From the GPX editor.** The editor opens `/submit/from-editor?h=<id>` and passes the file with `postMessage` (works across hosts, never in a URL; both sides check origin, window and id). That page needs no sign-in: it keeps the file in IndexedDB for 24 hours so it survives sign-in and reloads, then creates a draft with `clientId = h` (a retry cannot duplicate it), uploads, attaches and opens step 1. Before sending, the editor warns about untrimmed ends and places left near a hidden end; those choices change the upload only.
+
 Each step validates only its own fields; a step indicator shows completion; leaving and returning resumes the draft. Photos upload in the background with per-file progress; steps can be completed in any order after Step 1.
 
 ## 6. Correcting or reporting information

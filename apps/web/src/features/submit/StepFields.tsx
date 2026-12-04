@@ -18,6 +18,8 @@ export type StepContext = {
   photos: PhotoRow[];
   maxPhotos: number;
   attachRoute: (uploadId: string) => Promise<{ ok: boolean }>;
+  /** The GPX editor, for fixing a file before it is uploaded. */
+  editorHref: string;
 };
 
 const label = (v: string) => {
@@ -70,7 +72,7 @@ export function StepFields({ step, values, errors, ctx }: { step: number; values
       const lon = str(values, "lon") || (sp?.lon !== undefined ? String(sp.lon) : ctx.route ? String(ctx.route.start.lon) : "");
       return (
         <>
-          <GpxUpload attach={ctx.attachRoute} attached={ctx.route !== null} />
+          <GpxUpload attach={ctx.attachRoute} attached={ctx.route !== null} editorHref={ctx.editorHref} />
           {ctx.route ? (
             <div className="flex flex-col gap-4">
               <p>{formatKm(ctx.route.distanceKm)}{ctx.route.elevGainM !== null ? ` · +${ctx.route.elevGainM} m climb` : ""} · {ctx.route.pointCount} points</p>

@@ -9,9 +9,9 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
-import { parseGpx } from "../src/server/gpx/parse";
-import { trimTrack } from "../src/server/gpx/trim";
-import { writeGpx } from "../src/server/gpx/write";
+import { parseGpx } from "../src/lib/gpx/parse";
+import { trimTrack } from "../src/lib/gpx/trim";
+import { writeGpx } from "../src/lib/gpx/write";
 
 const argv = process.argv.slice(2);
 const slug = argv[0] ?? "";
@@ -45,7 +45,8 @@ if (gpx) {
   const parsed = parseGpx(readFileSync(gpx, "utf8"));
   if (!parsed.ok) die(`Not a usable GPX: ${parsed.error}`);
   const all = parsed.tracks.flat();
-  const kept = trimTrack(all, { startKm: Number(flag("--trim-start-km") ?? 2), endKm: Number(flag("--trim-end-km") ?? 2) });
+  // Times are dropped: writeGpx would publish when the rider was at each point.
+  const kept = trimTrack(all.map(({ lat, lon, ele }) => ({ lat, lon, ele })), { startKm: Number(flag("--trim-start-km") ?? 2), endKm: Number(flag("--trim-end-km") ?? 2) });
   writeFileSync(`data/trails/gpx/${slug}.gpx`, writeGpx({ name: (flag("--name") ?? parsed.name ?? slug).slice(0, 120), points: kept, waypoints: [] }));
   trail.gpxFile = `gpx/${slug}.gpx`;
   const first = kept[0]!;

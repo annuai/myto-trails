@@ -2,8 +2,8 @@
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GPX_MAX_BYTES, IMAGE_MAX_BYTES } from "@moto-trails/domain";
-import { line, makeGpx } from "../gpx/fixtures";
-import { parseGpx } from "../gpx/parse";
+import { line, makeGpx } from "../../lib/gpx/fixtures";
+import { parseGpx } from "../../lib/gpx/parse";
 import { insertTrailFixture } from "../testing/fixtures";
 import { ingestGpx, insertRoute } from "../gpx/ingest";
 import { createTestDatabase } from "../testing/db";

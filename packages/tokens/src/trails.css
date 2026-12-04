@@ -24,6 +24,15 @@
   --radius-xl: 32px;
   --shadow-nav: 0 4px 24px rgba(0, 0, 0, 0.1), 0 1px 4px rgba(0, 0, 0, 0.06);
 
+  /* Soft lift for things that float over the page: dialogs, toasts, map controls. */
+  --shadow-overlay: 0 4px 16px #0000001f;
+
+  /* GPX editor map: a casing under the route, the trimmed-away parts, and the start and end markers (always with their letter). */
+  --color-map-route-casing: #ffffff;
+  --color-map-trimmed: #6b6560;
+  --color-map-start: var(--color-status-good);
+  --color-map-end: var(--color-status-stop);
+
   --color-card-cream: #ede8de;
   --color-card-warmgrey: #e1e1dc;
 }

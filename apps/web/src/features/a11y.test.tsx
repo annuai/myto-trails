@@ -12,7 +12,7 @@ import { AccountMenu } from "./account/AccountMenu";
 vi.mock("@/features/map/RouteMap", () => ({ RouteMap: () => <div /> }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
-const ctx: StepContext = { states: [{ slug: "kerala", name: "Kerala" }], route: null, duplicates: [], photos: [], maxPhotos: 8, attachRoute: async () => ({ ok: true }) };
+const ctx: StepContext = { states: [{ slug: "kerala", name: "Kerala" }], route: null, duplicates: [], photos: [], maxPhotos: 8, attachRoute: async () => ({ ok: true }), editorHref: "https://moto-trails.com/gpx-editor" };
 
 describe("accessibility (structure, labels, roles)", () => {
   it.each([1, 2, 3, 4, 5, 6])("submission step %i has no axe violations, with and without errors", async (step) => {

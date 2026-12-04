@@ -78,3 +78,7 @@ The test computes WCAG 2.2 ratios for every text tone on every surface, in both 
 ## What the 2026-10-30 refactor changed
 
 All 226 literal values (and 19 more the old check could not see) became tokens across 34 files. Values that were already on the scale changed nothing. Off-scale spacing moved to the nearest step, which is visible only as small shifts: rows are 2 to 8 points narrower where a gap went 14 to 16, chips are 4 points wider, the open sheet's header is 4 points taller, and the longest page (Dash) is 10 points taller out of 1,956. Screen structure is identical: the same elements in the same order on all 25 screens measured, before and after.
+
+## Website: GPX editor
+
+`packages/tokens/src/trails.css` adds `--color-map-route-casing`, `--color-map-trimmed`, `--color-map-start` and `--color-map-end` (always shown with a letter), and `--shadow-overlay` for floating things. `features/gpx-editor/no-stray-values.test.ts` fails on arbitrary Tailwind values, px or rem and colour literals, inline styles other than percentages or `var(--…)`, and root-relative links, in the editor and its `ui/` primitives.

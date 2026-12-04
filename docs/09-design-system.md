@@ -87,7 +87,7 @@ Each component lists variants, sizes and states. All have visible focus. All siz
 
 | Component | Variants | Sizes | States and notes |
 |---|---|---|---|
-| **Button** | primary (accent fill), secondary (outline), tertiary (text), destructive | sm 36 / md 44 / lg 48 | default, hover, focus, active, disabled (with reason via `aria-describedby`), loading (spinner + text kept) |
+| **Button** | primary (accent fill), secondary (outline), tertiary (text), destructive | sm 44 (narrow) / md 44 / lg 48 | default, hover, focus, active, disabled (with reason via `aria-describedby`), loading (spinner + text kept) |
 | **IconButton** | default, toggle (Save) | 44 | `aria-pressed` for toggles; tooltip with label |
 | **Link** | inline, standalone with arrow | — | underlined by default; visited not styled differently |
 | **TextField / TextArea / Select / Combobox** | default | 44 | label above, hint, error (text + icon), disabled, read-only; character counters where limits exist |
@@ -103,6 +103,7 @@ Each component lists variants, sizes and states. All have visible focus. All siz
 | **Pagination** | numbered | — | real links |
 | **Stepper** | form steps | — | each step a link/button with completion state |
 | **FileDrop** | GPX, images | — | drag state, constraints text, progress, error, retry |
+| **Disclosure** | closed, open | 44 summary | native `<details>`; keeps optional tools out of the way. Built in `apps/web/src/ui` with Button, IconButton, Dialog, Toast and FileDrop (live at `/design`) |
 | **Skeleton / EmptyState / ErrorState** | — | — | written copy with a next action |
 | **Map controls** | zoom, locate, layers, fullscreen | 44 | keyboard-operable, labelled |
 | **ElevationProfile** | chart + table toggle | — | chart is `role="img"` with summary; data table available |

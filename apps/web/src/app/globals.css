@@ -49,3 +49,8 @@ body { line-height: 1.65; }
   .hero-line-a { animation: none; }
   .hero-line-b { display: none; }
 }
+
+/* GPX editor: on small screens the map takes 45% of the screen above the panel; on large ones it fills its column. */
+@media (width < 64rem) {
+  .editor-map { height: 45svh; }
+}

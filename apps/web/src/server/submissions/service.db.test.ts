@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { line, makeGpx } from "../gpx/fixtures";
+import { line, makeGpx } from "../../lib/gpx/fixtures";
 import { ingestGpx, insertRoute } from "../gpx/ingest";
 import { seedRegions } from "../db/seed-regions";
 import { insertTrailFixture } from "../testing/fixtures";
@@ -60,6 +60,17 @@ async function completeDraft(userId: string, o: { photos?: boolean; gpx?: boolea
   await ok(6, review);
   return id;
 }
+
+describe("createDraft retries", () => {
+  it("returns the same draft for the same client id, even once the rider has ten drafts", async () => {
+    const userId = await user();
+    const clientId = crypto.randomUUID();
+    const first = await createDraft(db.sql, { userId, clientId });
+    for (let k = 0; k < 9; k++) await createDraft(db.sql, { userId, clientId: crypto.randomUUID() });
+    expect(await createDraft(db.sql, { userId, clientId: crypto.randomUUID() })).toEqual({ ok: false, reason: "too_many_drafts" });
+    expect(await createDraft(db.sql, { userId, clientId })).toEqual(first);
+  });
+});
 
 describe("createDraft", () => {
   it("creates a draft and returns the same one for a retried client id", async () => {

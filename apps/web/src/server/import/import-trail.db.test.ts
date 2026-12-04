@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedRegions } from "../db/seed-regions";
-import { line, makeGpx } from "../gpx/fixtures";
+import { line, makeGpx } from "../../lib/gpx/fixtures";
 import { MemoryStorageProvider } from "../storage/memory-provider";
 import { asAnon, createTestDatabase } from "../testing/db";
 import { ImportError, importTrail } from "./import-trail";

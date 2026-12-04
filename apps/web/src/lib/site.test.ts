@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getAppDownloadUrl, getBetaApk, getSiteUrl, getWaitlistUrl } from "./site";
+import { getAppDownloadUrl, getBetaApk, getGpxEditorUrl, getSiteUrl, getWaitlistUrl } from "./site";
 
 describe("getSiteUrl", () => {
   it("strips the trailing slash", () => {
@@ -26,6 +26,19 @@ describe("getSiteUrl", () => {
   });
   it("does not fall back to the deployment host in a Vercel production deploy", () => {
     expect(() => getSiteUrl({ NODE_ENV: "production", VERCEL_ENV: "production", VERCEL_URL: "x.vercel.app" })).toThrow(/SITE_URL/);
+  });
+});
+
+describe("getGpxEditorUrl", () => {
+  it("defaults to /gpx-editor on the site", () => {
+    expect(getGpxEditorUrl({ NODE_ENV: "development" })).toBe("http://localhost:3000/gpx-editor");
+    expect(getGpxEditorUrl({ SITE_URL: "https://moto-trails.com/", GPX_EDITOR_URL: " " })).toBe("https://moto-trails.com/gpx-editor");
+  });
+  it("uses GPX_EDITOR_URL without the trailing slash", () => {
+    expect(getGpxEditorUrl({ GPX_EDITOR_URL: "https://gpx.moto-trails.com/" })).toBe("https://gpx.moto-trails.com");
+  });
+  it("requires https in production", () => {
+    expect(() => getGpxEditorUrl({ NODE_ENV: "production", GPX_EDITOR_URL: "http://gpx.x.com" })).toThrow(/https/);
   });
 });
 

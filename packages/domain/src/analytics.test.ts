@@ -20,6 +20,10 @@ describe("scrubAnalyticsProps", () => {
     expect(scrubAnalyticsProps("trail_viewed", { trail: "great ride with Ravi" })).toEqual({});
     expect(scrubAnalyticsProps("trail_viewed", { trail: "spiti-loop" })).toEqual({ trail: "spiti-loop" });
   });
+  it("sends only which editor action happened, never the file", () => {
+    expect(scrubAnalyticsProps("gpx_editor_action", { action: "export", name: "home-loop" })).toEqual({ action: "export" });
+    expect(scrubAnalyticsProps("gpx_editor_action", { action: "home-loop" })).toEqual({});
+  });
   it("keeps only the listed values for a choice", () => {
     expect(scrubAnalyticsProps("ride_started", { source: "gps" })).toEqual({ source: "gps" });
     expect(scrubAnalyticsProps("ride_started", { source: "spoofed" })).toEqual({});
@@ -34,6 +38,10 @@ describe("webPagePattern", () => {
     expect(webPagePattern("/account/contributions/9")).toBe("/account/contributions/[id]");
     expect(webPagePattern("/submit/77/route")).toBe("/submit/[id]/route");
     expect(webPagePattern("/riders/u-1")).toBe("/riders/[id]");
+  });
+  it("keeps the editor and handoff pages readable", () => {
+    expect(webPagePattern("/gpx-editor")).toBe("/gpx-editor");
+    expect(webPagePattern("/submit/from-editor?h=9f8e")).toBe("/submit/from-editor");
   });
   it("keeps public trail and region slugs", () => {
     expect(webPagePattern("/trails/spiti-loop")).toBe("/trails/spiti-loop");
@@ -59,7 +67,7 @@ describe("screenPattern", () => {
 
 describe("replayAllowed", () => {
   it("blocks pages with accounts, private links or contributions", () => {
-    for (const p of ["/account", "/account/devices", "/sign-in", "/auth/app", "/moderate/users", "/track/x", "/route/x", "/join/x", "/submit", "/saved"]) expect(replayAllowed(p)).toBe(false);
+    for (const p of ["/account", "/account/devices", "/sign-in", "/auth/app", "/moderate/users", "/track/x", "/route/x", "/join/x", "/submit", "/submit/from-editor", "/saved", "/gpx-editor"]) expect(replayAllowed(p)).toBe(false);
   });
   it("allows public pages", () => {
     for (const p of ["/", "/trails/x", "/regions/in", "/about"]) expect(replayAllowed(p)).toBe(true);

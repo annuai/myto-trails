@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { editorHostRewrites, editorRedirects } from "./src/lib/gpx-editor-links";
 import { securityHeaders } from "./src/lib/security-headers";
 
 const dev = process.env.NODE_ENV !== "production";
@@ -12,11 +13,19 @@ const nextConfig: NextConfig = {
   // Usage statistics go to PostHog (EU) through our own address, so ad blockers do not drop them and PostHog sees our server, not the visitor (lib/analytics).
   skipTrailingSlashRedirect: true,
   async rewrites() {
-    return [
-      { source: "/ingest/static/:path*", destination: "https://eu-assets.i.posthog.com/static/:path*" },
-      { source: "/ingest/array/:path*", destination: "https://eu-assets.i.posthog.com/array/:path*" },
-      { source: "/ingest/:path*", destination: "https://eu.i.posthog.com/:path*" },
-    ];
+    return {
+      // Before files: on its own host the GPX editor's "/" must win over the home page (lib/gpx-editor-links; empty otherwise).
+      beforeFiles: editorHostRewrites(process.env),
+      afterFiles: [
+        { source: "/ingest/static/:path*", destination: "https://eu-assets.i.posthog.com/static/:path*" },
+        { source: "/ingest/array/:path*", destination: "https://eu-assets.i.posthog.com/array/:path*" },
+        { source: "/ingest/:path*", destination: "https://eu.i.posthog.com/:path*" },
+      ],
+    };
+  },
+  // Once the editor has its own host, old links to /gpx-editor move there.
+  async redirects() {
+    return editorRedirects(process.env);
   },
   async headers() {
     return [

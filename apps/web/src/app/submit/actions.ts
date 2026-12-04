@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { parseStepForm } from "@/features/submit/parse-form";
+import type { StartResult } from "@/features/submit/EditorHandoff";
 import type { WizardState } from "@/features/submit/WizardForm";
 import { getCurrentUser } from "@/server/auth/session";
 import { getSql } from "@/server/db/client";
@@ -26,6 +27,18 @@ export async function startSubmissionAction(): Promise<void> {
   const r = await createDraft(getSql(), { userId: user.id, clientId: randomUUID() });
   if (!r.ok) redirect("/submit?error=too_many_drafts");
   redirect(`/submit/${r.id}/1`);
+}
+
+/**
+ * Starts the draft for a file sent from the GPX editor. The handoff id is the draft's client id, so a reload or a second try
+ * returns the same draft. No redirect: the page keeps the file and asks the rider to sign in.
+ */
+export async function startFromEditorAction(handoffId: string): Promise<StartResult> {
+  const user = await getCurrentUser();
+  if (!user?.confirmed) return { ok: false, reason: "signed_out" };
+  // createDraft refuses anything that is not a UUID.
+  const r = await createDraft(getSql(), { userId: user.id, clientId: String(handoffId) });
+  return r.ok ? { ok: true, draftId: r.id } : { ok: false, reason: r.reason };
 }
 
 const SAVE_ERROR: Record<string, string> = {

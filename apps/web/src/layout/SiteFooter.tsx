@@ -4,13 +4,15 @@ import { MADE_IN_INDIA, MYTO_URL, versionLabel } from "@moto-trails/domain";
 import { Suspense } from "react";
 import { FooterClock } from "./FooterClock";
 import { FooterLocation } from "./FooterLocation";
+import { editorLinks } from "@/lib/gpx-editor-links";
 import pkg from "../../package.json";
 
 // Sizes follow myto-moto's footer: small type, compact columns.
 const link = "inline-block py-1 text-sm text-muted transition-opacity hover:opacity-50";
 const heading = "mb-4 text-[10px] font-bold uppercase tracking-[0.12em]";
 
-const columns = [
+// Takes the editor address as an argument: it moves to its own host by configuration (lib/gpx-editor-links).
+const columns = (editorHref: string) => [
   {
     title: "Explore",
     links: [
@@ -24,6 +26,7 @@ const columns = [
     title: "Contribute",
     links: [
       { href: "/submit", label: "Submit a trail" },
+      { href: editorHref, label: "GPX editor" },
       { href: "/responsible-riding", label: "Ride responsibly" },
       { href: "/donate", label: "Donate" },
     ],
@@ -58,7 +61,7 @@ export function SiteFooter() {
           </div>
 
           <nav aria-label="Footer" className="mb-14 grid grid-cols-2 gap-x-8 gap-y-10 border-t border-black/[0.07] pt-12 md:grid-cols-3">
-            {columns.map((c) => (
+            {columns(editorLinks(process.env).editor).map((c) => (
               <div key={c.title}>
                 <p className={heading}>{c.title}</p>
                 <ul className="space-y-1.5">

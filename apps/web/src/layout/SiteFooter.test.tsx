@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { versionLabel } from "@moto-trails/domain";
 import pkg from "../../package.json";
 import { SiteFooter } from "./SiteFooter";
+import { editorLinks } from "@/lib/gpx-editor-links";
 
 describe("SiteFooter", () => {
   it("says Moto Trails is a project by myto-moto and links to myto-moto.com", () => {
@@ -14,6 +15,10 @@ describe("SiteFooter", () => {
     const { container } = render(<SiteFooter />);
     expect(container.textContent).toContain("© myto-moto");
     expect(container.textContent).not.toContain("© Moto Trails");
+  });
+  it("links to the GPX editor at its configured address", () => {
+    render(<SiteFooter />);
+    expect(screen.getByRole("link", { name: "GPX editor" })).toHaveAttribute("href", editorLinks(process.env).editor);
   });
   it("links to the donate page", () => {
     render(<SiteFooter />);

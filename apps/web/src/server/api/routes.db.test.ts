@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { line, makeGpx } from "../gpx/fixtures";
+import { line, makeGpx } from "../../lib/gpx/fixtures";
 import { ingestGpx, insertRoute } from "../gpx/ingest";
 import { seedRegions } from "../db/seed-regions";
 import { MemoryStorageProvider } from "../storage/memory-provider";

@@ -3,10 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MemoryStorageProvider } from "../storage/memory-provider";
 import { insertTrailFixture } from "../testing/fixtures";
 import { createTestDatabase } from "../testing/db";
-import { line, makeGpx } from "./fixtures";
+import { line, makeGpx } from "../../lib/gpx/fixtures";
 import { buildGpxExport } from "./export";
 import { ingestGpx, insertRoute } from "./ingest";
-import { parseGpx } from "./parse";
+import { parseGpx } from "../../lib/gpx/parse";
 
 let db: Awaited<ReturnType<typeof createTestDatabase>>;
 let storage: MemoryStorageProvider;

@@ -17,6 +17,8 @@ Until then the club feed refreshes when the screen opens and while it stays open
 
 ## Other open items
 
+- **GPX editor** (branch `feat/gpx-editor`): not yet checked: upload while signed in (creates the draft and attaches the file), the magic-link return, real phones, very large files, `next build`; the subdomain steps are in [the spec](superpowers/specs/2026-11-28-gpx-editor-design.md#moving-to-gpxmoto-trailscom).
+
 - **Parked: "Your routes".** The list of routes a rider drew or imported (with its sheet: ride, share as a link, export GPX, delete) and the saved-routes picker on a trip day are hidden, because riders should not keep riding the same routes. The code is not deleted: `SHOW_SAVED_ROUTES` in `apps/mobile/src/lib/savedRoutes.ts` is `false`; the UI is in `app/plan.tsx` and `features/trip/TripDayFields.tsx`, the data in `store/myRoutes.ts`. A route built or imported is still saved and followed, but there is no list to manage it from. Turn the flag on to bring it back; delete the code only if it is clearly not needed. Also gone from the trip day: "minutes after you set off" (riders should not micro-plan); old stops keep any value they had, unshown.
 
 - **Usage statistics, what is left:** create the PostHog project in the EU region; in its settings turn on "Discard client IP data" and session replay (web only); set `NEXT_PUBLIC_POSTHOG_KEY` in `apps/web/.env.local` and on Vercel, and `EXPO_PUBLIC_POSTHOG_KEY` in `apps/mobile/.env`; save the MAR insight (unique users of `app_opened`, monthly). Events from a phone are seen only after a release build.

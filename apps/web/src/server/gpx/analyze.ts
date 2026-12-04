@@ -3,10 +3,13 @@
 
 import { createHash } from "node:crypto";
 import { haversineKm } from "@moto-trails/domain";
-import type { TrackPoint } from "./parse";
+import type { TrackPoint } from "../../lib/gpx/parse";
+import {
+  ELEVATION_RANGE_M, gainLoss, MAX_JUMP_KM, MAX_LENGTH_KM, MAX_POINTS, MAX_SPEED_KMH, MIN_DISTANCE_KM, MIN_LENGTH_KM, MIN_POINTS,
+  simplify, type LatLon,
+} from "../../lib/gpx/rules";
 
-/** A latitude and longitude in degrees. */
-export type LatLon = { lat: number; lon: number };
+export type { LatLon };
 
 /** What was measured on a track: point count, distance, start point and more. */
 export type TrackAnalysis = {
@@ -27,89 +30,12 @@ export type AnalyzeError = "no_track_points" | "too_many_points" | "too_few_poin
 /** The measurements, or the reason and a message for the rider. */
 export type AnalyzeResult = { ok: true; analysis: TrackAnalysis } | { ok: false; error: AnalyzeError; message: string };
 
-const MIN_POINTS = 50;
-const MIN_LENGTH_KM = 0.5;
-const MAX_LENGTH_KM = 500;
-const MAX_JUMP_KM = 5;
-const MAX_SPEED_KMH = 300;
-const ELEVATION_THRESHOLD_M = 3;
-const SMOOTH_WINDOW = 5;
-const SIMPLIFY_TOLERANCE_M = 5;
 const PROFILE_POINTS = 300;
-const MAX_POINTS = 100_000;
+const SIMPLIFY_TOLERANCE_M = 5;
 /** Simplification is quadratic in the worst case, so it runs on an evenly thinned copy of long tracks. */
 const SIMPLIFY_INPUT_CAP = 4000;
-const MIN_DISTANCE_KM = 0.05;
-const ELEVATION_RANGE_M = { min: -500, max: 9000 };
 
 const fail = (error: AnalyzeError, message: string): AnalyzeResult => ({ ok: false, error, message });
-
-/** Douglas-Peucker on a local equirectangular projection; iterative so 100,000 points cannot overflow the stack. */
-export function simplify(points: LatLon[], toleranceM: number): LatLon[] {
-  if (points.length < 3) return points.slice();
-  const lat0 = points[0]!.lat;
-  const kx = Math.cos((lat0 * Math.PI) / 180) * 111_320;
-  const ky = 110_540;
-  const xy = points.map((p) => ({ x: (p.lon - points[0]!.lon) * kx, y: (p.lat - lat0) * ky }));
-  const keep = new Uint8Array(points.length);
-  keep[0] = 1;
-  keep[points.length - 1] = 1;
-  const stack: [number, number][] = [[0, points.length - 1]];
-  while (stack.length) {
-    const [a, b] = stack.pop()!;
-    const A = xy[a]!;
-    const B = xy[b]!;
-    const dx = B.x - A.x;
-    const dy = B.y - A.y;
-    const len2 = dx * dx + dy * dy;
-    let maxD = 0;
-    let idx = -1;
-    for (let i = a + 1; i < b; i++) {
-      const P = xy[i]!;
-      let t = len2 === 0 ? 0 : ((P.x - A.x) * dx + (P.y - A.y) * dy) / len2;
-      t = Math.max(0, Math.min(1, t));
-      const d = Math.hypot(P.x - (A.x + t * dx), P.y - (A.y + t * dy));
-      if (d > maxD) {
-        maxD = d;
-        idx = i;
-      }
-    }
-    if (idx !== -1 && maxD > toleranceM) {
-      keep[idx] = 1;
-      stack.push([a, idx], [idx, b]);
-    }
-  }
-  return points.filter((_, i) => keep[i] === 1).map((p) => ({ lat: p.lat, lon: p.lon }));
-}
-
-function smooth(values: number[]): number[] {
-  const half = Math.floor(SMOOTH_WINDOW / 2);
-  return values.map((_, i) => {
-    let sum = 0;
-    let count = 0;
-    for (let j = Math.max(0, i - half); j <= Math.min(values.length - 1, i + half); j++) {
-      sum += values[j]!;
-      count++;
-    }
-    return sum / count;
-  });
-}
-
-function gainLoss(smoothed: number[]): { gainM: number; lossM: number } {
-  let ref = smoothed[0]!;
-  let gain = 0;
-  let loss = 0;
-  for (const v of smoothed) {
-    if (v - ref >= ELEVATION_THRESHOLD_M) {
-      gain += v - ref;
-      ref = v;
-    } else if (ref - v >= ELEVATION_THRESHOLD_M) {
-      loss += ref - v;
-      ref = v;
-    }
-  }
-  return { gainM: gain, lossM: loss };
-}
 
 /** Joins the segments, drops repeated points, checks the track and measures it. */
 export function analyzeTrack(segments: TrackPoint[][]): AnalyzeResult {
@@ -162,7 +88,7 @@ export function analyzeTrack(segments: TrackPoint[][]): AnalyzeResult {
   if (points.filter((p) => p.ele !== undefined).length >= points.length * 0.8) {
     let prev = points.find((p) => p.ele !== undefined)!.ele!;
     eles = points.map((p) => (prev = p.ele ?? prev));
-    const { gainM, lossM } = gainLoss(smooth(eles));
+    const { gainM, lossM } = gainLoss(eles);
     elevation = { gainM: Math.round(gainM), lossM: Math.round(lossM), minM: Math.round(eles.reduce((a, b) => Math.min(a, b))), maxM: Math.round(eles.reduce((a, b) => Math.max(a, b))) };
   }
 

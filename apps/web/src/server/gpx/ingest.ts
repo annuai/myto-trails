@@ -2,24 +2,15 @@
 
 import type { TransactionSql } from "postgres";
 import { analyzeTrack, type TrackAnalysis } from "./analyze";
-import { parseGpx, type ParseError, type Waypoint } from "./parse";
-import { writeGpx } from "./write";
-
-/** What to tell the rider for each way a GPX can fail to parse. */
-export const PARSE_MESSAGES: Record<ParseError, string> = {
-  doctype_not_allowed: "This file contains declarations that are not allowed in a GPX file, so it was refused for safety.",
-  not_gpx: "This does not look like a GPX file.",
-  no_track_points: "No track points were found. Export the recorded track (not just waypoints or a planned route).",
-  invalid_coordinates: "The track has positions that are not on Earth, so the GPS data looks corrupt.",
-  too_complex: "This file is too large or too deeply nested to process.",
-};
+import { PARSE_MESSAGES, parseGpx, type Waypoint } from "../../lib/gpx/parse";
+import { writeGpx } from "../../lib/gpx/write";
 
 /** A track that passed: its measurements and its line without consecutive repeats. */
 export type Ingested = {
   analysis: TrackAnalysis;
   /** The full line without consecutive repeats. */
   points: { lat: number; lon: number; ele?: number }[];
-  waypoints: Waypoint[];
+  waypoints: Pick<Waypoint, "lat" | "lon" | "name">[];
   /** Our own plain GPX 1.1 rewrite of the track; this is what is kept for export. */
   cleanGpx: string;
 };
@@ -38,8 +29,10 @@ export function ingestGpx(bytes: Uint8Array): IngestResult {
     const last = points[points.length - 1];
     if (!last || last.lat !== p.lat || last.lon !== p.lon) points.push({ lat: p.lat, lon: p.lon, ele: p.ele });
   }
-  const cleanGpx = writeGpx({ name: parsed.name?.slice(0, 120) || "Track", points, waypoints: parsed.waypoints });
-  return { ok: true, analysis: analyzed.analysis, points, waypoints: parsed.waypoints, cleanGpx };
+  // Only these three fields: the stored waypoint shape and the clean copy stay unchanged though parse also reads notes.
+  const waypoints = parsed.waypoints.map(({ lat, lon, name }) => ({ lat, lon, name }));
+  const cleanGpx = writeGpx({ name: parsed.name?.slice(0, 120) || "Track", points, waypoints });
+  return { ok: true, analysis: analyzed.analysis, points, waypoints, cleanGpx };
 }
 
 const wkt = (points: { lat: number; lon: number }[]) => `LINESTRING(${points.map((p) => `${p.lon.toFixed(6)} ${p.lat.toFixed(6)}`).join(",")})`;

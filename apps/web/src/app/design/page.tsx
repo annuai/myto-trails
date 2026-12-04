@@ -3,6 +3,7 @@
 import type { Metadata } from "next";
 import { ACCESS_CLASSES, OPERATIONAL_STATUSES, VERIFICATION_LEVELS } from "@moto-trails/domain";
 import { StatusBadge } from "@/ui/StatusBadge/StatusBadge";
+import { Primitives } from "./Primitives";
 
 export const metadata: Metadata = { title: "Design system", robots: { index: false, follow: false } };
 
@@ -19,6 +20,10 @@ const swatches = [
   ["status-unknown", "bg-status-unknown"],
   ["status-info", "bg-status-info"],
   ["dark", "bg-dark"],
+  ["map-route-casing", "bg-map-route-casing"],
+  ["map-trimmed", "bg-map-trimmed"],
+  ["map-start", "bg-map-start"],
+  ["map-end", "bg-map-end"],
 ] as const;
 
 export default function DesignPage() {
@@ -71,6 +76,8 @@ export default function DesignPage() {
           </ul>
         </div>
       </section>
+
+      <Primitives />
 
       <section aria-labelledby="focus">
         <h2 id="focus" className="text-xl font-semibold">Focus</h2>

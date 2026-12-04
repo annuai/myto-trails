@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { safeNextPath } from "./safe-next";
 
 describe("safeNextPath", () => {
-  it.each(["/", "/saved", "/trails/some-trail", "/trails?q=ridge&page=2", "/regions/kerala#top"])("keeps %s", (p) => {
+  it.each(["/", "/saved", "/trails/some-trail", "/trails?q=ridge&page=2", "/regions/kerala#top", "/submit/from-editor?h=2f1c0b9e-5d0a-4c3e-9b8a-1f2e3d4c5b6a"])("keeps %s", (p) => {
     expect(safeNextPath(p)).toBe(p);
   });
   it.each([

@@ -4,7 +4,7 @@ import { seedRegions } from "../db/seed-regions";
 import { insertTrailFixture } from "../testing/fixtures";
 import { asAnon, createTestDatabase } from "../testing/db";
 import { ingestGpx, insertRoute } from "../gpx/ingest";
-import { line, makeGpx } from "../gpx/fixtures";
+import { line, makeGpx } from "../../lib/gpx/fixtures";
 import { searchTrails } from "./search.sql";
 import { parseSearchParams } from "@/features/discovery/search-params";
 import { querySitemapEntries, queryTrailBySlug, queryTrailMedia, queryTrailRoute, queryTrailVideos, queryTrailsInRegion } from "./trails.sql";
