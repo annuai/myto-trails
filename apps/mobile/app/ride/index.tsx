@@ -186,9 +186,9 @@ export default function RideReady() {
     ...(loneTrail ? [{ key: 'trail', title: loneTrail.name, sub: 'Your next ride', trail: loneTrail, word: 'Start ride', chip: { status: loneTrail.status, label: loneTrail.statusLabel }, onStart: () => { rideLoneTrail(loneTrail); void start(); } }] : []),
     ...(gpxTrack ? [{ key: 'track', title: gpxTrack.name, sub: 'Imported track, for this ride only', word: 'Start ride', onStart: () => { useGuideTarget.getState().clear(); useLegs.getState().start({ adhoc: [gpxTrack] }); void start(); } }] : []),
     // A place of their own: the road to it, and how long it takes, show on the map before the ride starts.
-    ...(source === 'gps' ? [{ key: 'place', title: 'Set a destination', sub: dest ? dest.name : 'Pick a place and see the road, and how long it takes.', word: dest ? `Ride to ${dest.name}` : 'Choose a place first', onStart: () => { if (dest) { useLegs.getState().clear(); void start(); } } }] : []),
+    ...(source === 'gps' ? [{ key: 'place', title: 'Set a destination', sub: dest ? dest.name : 'Pick a place and see the road, and how long it takes.', word: dest ? `Ride to ${dest.name}` : 'Choose a place', onStart: () => { if (!dest) { setDestOpen(true); return; } useLegs.getState().clear(); void start(); } }] : []),
     // A random place of a chosen terrain, set as the destination the same way "Set a destination" sets one (see lib/getLost).
-    ...(source === 'gps' ? [{ key: 'lost', title: 'Get lost', sub: dest && lost ? `${dest.name} · ${terrainLabel(lost.terrain)}` : 'Pick a terrain and we pick the place. Totally random.', word: dest && lost ? `Ride to ${dest.name}` : 'Pick a terrain first', onStart: () => { if (dest && lost) { useLegs.getState().clear(); void start(); } } }] : []),
+    ...(source === 'gps' ? [{ key: 'lost', title: 'Get lost', sub: dest && lost ? `${dest.name} · ${terrainLabel(lost.terrain)}` : 'Pick a terrain and we pick the place. Totally random.', word: dest && lost ? `Ride to ${dest.name}` : 'Pick a terrain', onStart: () => { if (!dest || !lost) { setLostOpen(true); return; } useLegs.getState().clear(); void start(); } }] : []),
     // A trip day chosen for a start that never recorded must not follow another kind of ride, so those choices drop it.
     { key: 'free', title: 'Roam free', sub: 'Nowhere to be. Ride wherever the road pulls you.', word: 'Start roaming', onStart: () => { useTrailStore.getState().cancelPlan(); useGuideTarget.getState().clear(); useLegs.getState().clear(); void start(); } },
   ];
@@ -240,8 +240,8 @@ export default function RideReady() {
   const select = (key: string) => {
     if (key === 'lost' && !lost) setDest(undefined);
     if (key === 'place' && lost) { setDest(undefined); setLost(undefined); }
+    // A card only chooses; what is missing (a place, a terrain) is asked for by Start or by the card's own button (owner's call, 2026-12-04).
     setPicked(key);
-    if (key === 'lost' && key !== chosen.key && !lost) setLostOpen(true);
   };
   const freeChoice = choices.find((c) => c.key === 'free')!;
   const reduced = useReducedMotion();
@@ -253,7 +253,7 @@ export default function RideReady() {
   const pick = (key: string) => {
     choose(key);
     if (key === 'place' && (!dest || lost)) { setDestOpen(true); return; }
-    if (key === 'lost' && !lost) return;
+    if (key === 'lost' && !lost) { setLostOpen(true); return; }
     if (key === chosen.key) chosen.onStart();
     else startNext.current = key;
   };
