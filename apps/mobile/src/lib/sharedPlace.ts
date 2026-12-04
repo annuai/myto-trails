@@ -42,14 +42,17 @@ export function queryFromMapsUrl(url: string): string | undefined {
   try { return decodeURIComponent(m[1].replace(/\+/g, ' ')).trim() || undefined; } catch { return undefined; }
 }
 
-/** Follows a short link's redirects and gives the address it ends on. A phone's fetch follows them, so `url` is the last one. */
+/**
+ * Follows a short link's redirects and gives the address it ends on; a phone's fetch follows them, so `url` is the last one. HEAD first: React
+ * Native's fetch only answers once the whole body is in, and a Google Maps page is 230 to 800 KB, too slow on a weak signal for the timeout.
+ */
 export async function fetchFinalUrl(url: string): Promise<{ url: string }> {
-  const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), 8000);
-  try {
-    const res = await fetch(url, { signal: ctl.signal });
-    return { url: res.url || url };
-  } finally { clearTimeout(t); }
+  const follow = async (method: 'HEAD' | 'GET') => {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 8000);
+    try { return (await fetch(url, { method, signal: ctl.signal })).url || url; } finally { clearTimeout(t); }
+  };
+  try { return { url: await follow('HEAD') }; } catch { return { url: await follow('GET') }; }
 }
 
 /**

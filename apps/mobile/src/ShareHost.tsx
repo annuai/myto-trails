@@ -14,19 +14,22 @@ import { Text } from '@/ui/Text';
  */
 export function ShareHost() {
   const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntent();
-  const [failed, setFailed] = useState(false);
+  /** Set when a share came to nothing; `searched` is what our place search looked for when the link itself was read. */
+  const [failed, setFailed] = useState<{ searched?: string }>();
   useEffect(() => {
     if (!hasShareIntent) return;
     const text = shareText(shareIntent);
     // Cleared at once: an unread share must not run again when the app comes back to the front. Clearing re-runs this effect, so the work is
     // not cancelled with it (that dropped every share); openSharedPlace lets only the newest share answer.
     resetShareIntent();
-    void openSharedPlace(text, { ask: useNavigateChoice.getState().ask }).then((r) => { if (r === 'failed') setFailed(true); });
+    void openSharedPlace(text, { ask: useNavigateChoice.getState().ask }).then((r) => { if (r.result === 'failed') setFailed({ searched: r.searched }); });
   }, [hasShareIntent, shareIntent, resetShareIntent]);
   return (
-    <Sheet open={failed} title="Could not find that place" onClose={() => setFailed(false)}>
-      <Text variant="label" tone="muted">Myto could not read a spot from what was shared. Check the signal and share it again, or paste the coordinates in a place search.</Text>
-      <Button variant="soft" label="OK" onPress={() => setFailed(false)} />
+    <Sheet open={!!failed} title="Could not find that place" onClose={() => setFailed(undefined)}>
+      <Text variant="label" tone="muted">{failed?.searched
+        ? `Searched for “${failed.searched}” and found no place. Search a nearby town in Set a destination, or paste the coordinates.`
+        : 'Myto could not read a place from that link. Check the signal and share it again, or paste the coordinates in a place search.'}</Text>
+      <Button variant="soft" label="OK" onPress={() => setFailed(undefined)} />
     </Sheet>
   );
 }
