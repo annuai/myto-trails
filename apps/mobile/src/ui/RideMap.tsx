@@ -62,6 +62,8 @@ export function RideMap({ points, breaks, waypoints, height = media.mapCard, rad
           height={height} radius={radius} dark={dark} veil={veil} interactive={false}
           track={frame ? frame.track : points} trackBreaks={frame ? frame.breaks : breaks}
           line={frame ? points : undefined} position={frame?.head}
+          // No glide: the head moves every frame with the line; the pointer's 900 ms glide (for GPS fixes) left it trailing (RideMap.guard.test).
+          glideMs={0}
           waypoints={frame ? frame.passed.map((i) => waypoints![i]!) : waypoints}
         />
       ) : art}
