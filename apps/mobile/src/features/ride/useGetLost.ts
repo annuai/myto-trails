@@ -5,7 +5,7 @@ import { terrainById, type Reach, type TerrainId } from '@/lib/getLost/terrains'
 import { useRideDraft } from '@/store/rideDraft';
 
 /** What the rider reads when no place turned up. */
-export const LOST_PROBLEM = { offline: 'The place list could not be reached. Check your signal and try again.', none: 'Nothing suitable turned up. Try another terrain, or go further.', nowhere: 'Waiting for your location.' } as const;
+export const LOST_PROBLEM = { offline: 'The place list could not be reached. Check your signal and try again.', busy: 'The map servers that know these places are busy right now. Try again in a minute.', none: 'Nothing suitable turned up. Try another terrain, or go further.', nowhere: 'Waiting for your location.' } as const;
 
 /**
  * Asks "Get lost" for a random place and makes it the ride's destination (the one "Set a destination" sets, so the map, the road and the
@@ -30,7 +30,7 @@ export function useGetLost(here: LatLng | undefined): { ask: (terrain: TerrainId
       return undefined;
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') return undefined; // asked again meanwhile; that answer is the one that counts
-      return LOST_PROBLEM.offline;
+      return LOST_PROBLEM.busy; // not a fetch failure (those come back as `offline` or `busy` above): something else went wrong, not the signal
     }
   }, [here]);
   /** Another place for the terrain and reach already chosen. */

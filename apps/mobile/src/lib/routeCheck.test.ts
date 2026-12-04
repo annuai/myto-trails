@@ -34,8 +34,15 @@ describe('checkRoute', () => {
   });
   it('gives no fuel answer when the fuel service fails, rather than a made-up empty stretch', async () => {
     const fetcher = ((url: string) => (String(url).includes('open-meteo') ? ok({}) : Promise.resolve(new Response('', { status: 504 })))) as unknown as typeof fetch;
-    const r = await checkRoute(line(40), fetcher);
+    const r = await checkRoute(line(40), fetcher, 0);
     expect(r.fuel).toBeNull();
+  });
+  // The main Overpass server alone was asked before 2026-12-03; while it was "at capacity" every pre-ride check lost its fuel answer.
+  it('still finds the fuel stops when the main server is at capacity', async () => {
+    const fetcher = ((url: string) => (String(url).includes('open-meteo') ? ok({})
+      : String(url).includes('overpass-api.de') ? Promise.resolve(new Response('at capacity', { status: 502 }))
+      : ok({ elements: [{ type: 'node', lat: 13 + 10 / 111.32, lon: 77.6, tags: { name: 'Pump' } }] }))) as unknown as typeof fetch;
+    expect((await checkRoute(line(40), fetcher, 0)).fuel?.stops).toHaveLength(1);
   });
   it('treats a few far-apart points as the long route it is, not a short one', async () => {
     let asked = 0;

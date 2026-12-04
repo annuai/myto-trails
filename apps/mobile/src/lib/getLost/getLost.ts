@@ -1,5 +1,6 @@
 import { haversine, type LatLng } from '../geo';
 import { route, type Directions } from '../routing';
+import { OverpassUnavailable } from '../overpass';
 import { fetchCandidates } from './candidates';
 import { pickOrder, type Candidate } from './pick';
 import type { Reach, TerrainId } from './terrains';
@@ -12,7 +13,7 @@ const END_NEAR_M = 1000;
 const MAX_DETOUR = 3;
 
 export type Found = { id: string; name: string; /** A point on the road, where the route ends. */ point: LatLng };
-export type LostResult = { ok: true; place: Found } | { ok: false; why: 'offline' | 'none' };
+export type LostResult = { ok: true; place: Found } | { ok: false; why: 'offline' | 'busy' | 'none' };
 
 type Deps = { fetchCandidates?: typeof fetchCandidates; route?: typeof route; rng?: () => number };
 
@@ -37,14 +38,14 @@ export async function firstReachable(order: readonly Candidate[], here: LatLng, 
 }
 
 /**
- * A random, reachable place of the terrain, in the reach's distance band, that is not in `seen`. `offline` means the place list could not be
- * fetched (no signal, both servers down); `none` means nothing suitable turned up, so another terrain or reach is the thing to try.
+ * A random, reachable place of the terrain, in the reach's distance band, that is not in `seen`. `offline` means no place server could
+ * be reached (no signal); `busy` means they answered without a list (overloaded or broken), so trying again later is the thing to do; `none` means nothing suitable turned up, so another terrain or reach is the thing to try.
  */
 export async function findLostPlace(req: { terrain: TerrainId; reach: Reach; here: LatLng; seen?: readonly string[]; signal?: AbortSignal }, deps: Deps = {}): Promise<LostResult> {
   let candidates: Candidate[];
   try { candidates = await (deps.fetchCandidates ?? fetchCandidates)(req.terrain, req.here, req.reach, req.signal); } catch (e) {
     if (e instanceof Error && e.name === 'AbortError') throw e;
-    return { ok: false, why: 'offline' };
+    return { ok: false, why: e instanceof OverpassUnavailable ? e.why : 'busy' };
   }
   const order = pickOrder(candidates, req.here, req.reach, req.seen, deps.rng);
   const place = await firstReachable(order, req.here, req.signal, deps.route);
