@@ -63,6 +63,11 @@ export type OsmMapProps = {
   /** True while the map is the enlarged one: the button then shrinks it. */
   fullscreen?: boolean;
   dark?: boolean;
+  /**
+   * A translucent colour laid over the base map and under every line and dot drawn on it, so the streets fade back and the route stays
+   * crisp (the ride story's hero). Off when absent.
+   */
+  veil?: string;
   radius?: number;
   /** False for a picture of the route: no gestures and no zoom buttons. Defaults to true. */
   interactive?: boolean;

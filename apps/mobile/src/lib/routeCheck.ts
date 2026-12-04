@@ -1,5 +1,6 @@
 import { haversine, pathLength, type LatLng } from './geo';
 import { bboxOf, buildOverpassQuery, fuelGaps, parseOverpass, type FuelGaps, type FuelStation } from './fuel';
+import { askOverpass } from './overpass';
 import { forecastUrl, parseForecast, type DayForecast } from './weather';
 
 /** The public Overpass server times out on a big box, so a long route is asked for in pieces of this length. */
@@ -20,14 +21,16 @@ export function chunkLine(line: LatLng[], maxKm: number = CHUNK_KM): LatLng[][] 
   return out;
 }
 
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
 const dedupe = (stations: FuelStation[]) => { const seen = new Set<string>(); return stations.filter((s) => { const k = `${s.lat.toFixed(4)},${s.lng.toFixed(4)}`; if (seen.has(k)) return false; seen.add(k); return true; }); };
 
 /** What the pre-ride check found: the fuel gaps, the forecast days and whether the route is too long to check. */
 export type RouteCheck = { fuel: FuelGaps | null; days: DayForecast[]; tooLong: boolean };
 
-/** Fuel stops along a route (OpenStreetMap, through Overpass) and the next days' weather where it starts. Either part may be missing. */
-export async function checkRoute(line: LatLng[], fetcher: typeof fetch = fetch): Promise<RouteCheck> {
+/**
+ * Fuel stops along a route (OpenStreetMap, through Overpass: every server at once, so one overloaded server does not lose the answer)
+ * and the next days' weather where it starts. Either part may be missing. `wait` is Overpass's pause before its retry (tests pass 0).
+ */
+export async function checkRoute(line: LatLng[], fetcher: typeof fetch = fetch, wait?: number): Promise<RouteCheck> {
   const chunks = chunkLine(line);
   // Judged by length, not by point count: a route of three far-apart taps is one long piece, not a short one.
   const tooLong = pathLength(line) / 1000 > CHUNK_KM * MAX_CHUNKS || chunks.some((c) => pathLength(c) / 1000 > CHUNK_KM * 2);
@@ -40,9 +43,8 @@ export async function checkRoute(line: LatLng[], fetcher: typeof fetch = fetch):
       const box = bboxOf(c);
       if (!box) continue;
       try {
-        const res = await fetcher(OVERPASS, { method: 'POST', body: `data=${encodeURIComponent(buildOverpassQuery(box))}`, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
-        if (!res.ok) throw new Error('overpass');
-        found.push(...parseOverpass(await res.json()));
+        // The app's own fetch keeps Overpass's timeout; a test's fetcher stands in for it.
+        found.push(...parseOverpass(await askOverpass(buildOverpassQuery(box), { fetcher: fetcher === fetch ? undefined : (url, init) => fetcher(url, init), wait })));
       } catch { failed = true; break; }
     }
     // A partial answer would claim a fuel desert that is only a missing piece, so any failure means no answer.

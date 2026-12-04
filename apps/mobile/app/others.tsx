@@ -1,9 +1,10 @@
 import { Linking, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Activity, Bug, ChartColumn, Contrast, Gauge, Map as MapIcon, MapPinned, MessagesSquare, Route, Sparkles, Vibrate } from 'lucide-react-native';
+import { Activity, Bug, ChartColumn, Contrast, Gauge, Map as MapIcon, MapPinned, MessagesSquare, Palette, Route, Sparkles, Vibrate } from 'lucide-react-native';
 import { DISCORD_URL } from '@moto-trails/domain';
 import { setUsageStats } from '@/lib/analytics';
 import { useAppearance } from '@/store/appearance';
+import { themeById } from '@/theme/themes';
 import { useOsm } from '@/store/osm';
 import { useActivityPermission } from '@/lib/useActivityPermission';
 import { BackHeader, PageTitle } from '@/ui/Header';
@@ -14,6 +15,7 @@ import { Screen } from '@/ui/Screen';
 export default function Others() {
   const router = useRouter();
   const inverted = useAppearance((s) => s.inverted);
+  const style = themeById(useAppearance((s) => s.style));
   const haptics = useAppearance((s) => s.haptics);
   const speedTicks = useAppearance((s) => s.speedTicks);
   const crashReports = useAppearance((s) => s.crashReports);
@@ -28,6 +30,7 @@ export default function Others() {
       <ListCard>
         <Row icon={Vibrate} label="Haptics" sub="Taps and vibration for checks, finished tasks and marks" value={haptics ? 'On' : 'Off'} onPress={() => set.setHaptics(!haptics)} />
         {haptics ? <Row icon={Gauge} label="Speed ticks" sub="A soft tick each time your speed passes a multiple of 10, and as numbers roll" value={speedTicks ? 'On' : 'Off'} onPress={() => set.setSpeedTicks(!speedTicks)} /> : null}
+        <Row icon={Palette} label="Style" sub="How the app looks and moves" value={style.name} onPress={() => router.push('/style')} />
         <Row icon={Contrast} label="Inverted colours" sub="Light riding screen, dark everywhere else" value={inverted ? 'On' : 'Off'} onPress={() => set.setInverted(!inverted)} />
         <Row icon={Sparkles} label="Motion preview" sub="Replay the new animations and feel each haptic" onPress={() => router.push('/dev/motion')} />
         {motion === 'unsupported' ? null : <Row icon={Activity} label={Platform.OS === 'android' ? 'Physical activity' : 'Motion & Fitness'}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
-import { House, Map as MapIcon, MapPin } from 'lucide-react-native';
+import { House, Map as MapIcon, MapPin, Mountain, Shuffle } from 'lucide-react-native';
+import { RANDOM_WARNING } from '@/lib/getLost/terrains';
 import type { LatLng } from '@/lib/geo';
 import { PlaceSearch } from '@/features/place/PlaceSearch';
 import { Button } from '@/ui/Button';
@@ -22,7 +23,7 @@ const FALLBACK_CENTRE: LatLng = { lat: 20.59, lng: 78.96 };
  * second sheet: the map moves under a pin that stays at the middle, and "Set destination" takes the spot under the pin. Picking a search
  * result sets it at once. Either way this closes and the sheet beneath shows the new destination.
  */
-export function DestinationSheet({ open, onClose, near, current, onSet, title = 'Destination', hint, query, setLabel = 'Set destination', canType, onClear }: {
+export function DestinationSheet({ open, onClose, near, current, onSet, title = 'Destination', hint, query, setLabel = 'Set destination', canType, onClear, lost }: {
   open: boolean; onClose: () => void;
   /** The rider's position: results nearer it come first and the map opens here. */ near?: LatLng;
   /** The destination now, where the map opens when there is one. */ current?: LatLng;
@@ -33,20 +34,36 @@ export function DestinationSheet({ open, onClose, near, current, onSet, title = 
   /** The button that takes the spot on the map. */ setLabel?: string;
   /** False while the bike is moving (useTypingUnlock): searching is shut, choosing on the map and Home are not. Required, so no screen forgets the gate. */ canType: boolean;
   /** Given when the destination may be removed: shows "Remove the destination" while one is set. */ onClear?: () => void;
+  /** Given while the ride's mode is Get lost: a Randomize button (another random place of the same terrain; returns the problem to show, or nothing once one is set) and a way back to the terrain choice. */
+  lost?: { onRandomize: () => Promise<string | undefined>; onTerrain: () => void };
 }) {
   const [mapOpen, setMapOpen] = useState(false);
   const [centre, setCentre] = useState<LatLng>();
+  const [rolling, setRolling] = useState(false);
+  const [problem, setProblem] = useState<string>();
   const { height } = useWindowDimensions();
   // Choosing on the map is always offered: it opens on the destination so far, else where the rider is, else the last place the phone knew, else the fallback.
   const fix = useLocation((s) => s.fix);
   const home = usePlaces((s) => s.home);
   const from: LatLng = current ?? near ?? (fix ? { lat: fix.lat, lng: fix.lng } : FALLBACK_CENTRE);
-  const done = () => { setMapOpen(false); onClose(); };
+  const done = () => { setMapOpen(false); setProblem(undefined); onClose(); };
+  const randomize = async () => {
+    if (!lost || rolling) return;
+    setRolling(true); setProblem(undefined);
+    const p = await lost.onRandomize();
+    setRolling(false);
+    if (p) setProblem(p); else done();
+  };
   const set = async (p: LatLng, name?: string, detail?: string) => { await onSet(p, name, detail); done(); };
   return (
     <>
       <Sheet open={open} title={title} onClose={() => { setMapOpen(false); onClose(); }}>
         {hint ? <Text variant="label" tone="muted">{hint}</Text> : null}
+        {lost ? <>
+          <Button label={rolling ? 'Finding…' : 'Randomize'} icon={Shuffle} disabled={rolling} onPress={() => void randomize()} />
+          <Text variant="label" tone={problem ? 'stop' : 'muted'}>{problem ?? RANDOM_WARNING}</Text>
+          <ListCard><Row icon={Mountain} label="Change terrain" onPress={() => { done(); lost.onTerrain(); }} /></ListCard>
+        </> : null}
         <PlaceSearch label="Search a place" near={near} disabled={!canType} initialQuery={query} onPick={(p) => void set(p.point, p.name, p.detail)} />
         <ListCard>
           {home ? <Row icon={House} label="Home" sub="Ride home" onPress={() => void set({ lat: home.lat, lng: home.lng }, 'Home')} /> : null}

@@ -3,6 +3,7 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, scrim, size, space } from '@/theme/tokens';
 import { useReducedMotion } from './motion';
+import { useSurfaceEdge } from './Card';
 import { Text } from './Text';
 import { dialog } from './Wheel.tokens';
 
@@ -14,12 +15,13 @@ import { dialog } from './Wheel.tokens';
  */
 export function WheelDialog({ open, title, onCancel, onOk, children }: { open: boolean; title: string; onCancel: () => void; onOk: () => void; children: ReactNode }) {
   const { c } = useTheme();
+  const edge = useSurfaceEdge();
   const reduced = useReducedMotion();
   return (
     <Modal visible={open} transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onCancel} statusBarTranslucent>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space[5] }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close without changing" onPress={onCancel} style={[StyleSheet.absoluteFill, { backgroundColor: scrim.sheet }]} />
-        <View accessibilityViewIsModal accessibilityLabel={title} style={{ width: '100%', maxWidth: dialog.maxWidth, backgroundColor: c.card, borderRadius: radius.card, overflow: 'hidden' }}>
+        <View accessibilityViewIsModal accessibilityLabel={title} style={{ width: '100%', maxWidth: dialog.maxWidth, backgroundColor: c.card, borderRadius: radius.card, overflow: 'hidden', ...edge }}>
           <Text variant="section" accessibilityRole="header" style={{ textAlign: 'center', paddingTop: space[6], paddingHorizontal: space[5], paddingBottom: space[4] }}>{title}</Text>
           <View style={{ paddingHorizontal: space[4], paddingBottom: space[4] }}>{children}</View>
           <View style={{ flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.line }}>

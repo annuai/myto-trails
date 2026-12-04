@@ -29,3 +29,9 @@ Read the row for your task, then only the section you need. Do not read `docs/su
 | Strategy, roadmap, monetisation, financial scenarios, image requests, the deck | [docs/myto-strategy/](docs/myto-strategy/strategy.md) (deck: `npm run deck:build`, `npm run deck:pdf`) |
 
 Database tests (`npm run test:db -w @moto-trails/web`) create throwaway local databases and need local PostGIS; day-to-day development runs against Supabase (see [dev-setup](docs/runbooks/dev-setup.md)).
+
+## Licence
+
+Code is [AGPL-3.0-only](LICENSE), © 2026 Annuai: anyone may use and change it, and whoever distributes or hosts a changed version must share its source. [Myto Dash](apps/dash/README.md#licence) is GPL-3.0-only. Third-party code, fonts, icons and map data keep their own licences.
+
+Not covered by the code licence, all rights reserved: the names "Myto", "Myto Moto" and "Moto Trails", logos, mascot and other artwork, photos, trail content and rider data. A fork must use its own name and artwork. Please ask before opening a pull request: outside code needs a contributor agreement first, so the apps can still ship through app stores.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Crosshair, Globe, MapPin } from 'lucide-react-native';
 import { parseCoordinates } from '@/lib/parseCoordinates';
+import { findMapsUrl, resolveSharedPlace, type SharedPlace } from '@/lib/sharedPlace';
 import { searchPlaces, type Place, type PlaceResults } from '@/lib/placeSearch';
 import { searchCentre, type SearchScope } from '@/lib/placeScope';
 import type { LatLng } from '@/lib/geo';
@@ -33,33 +34,50 @@ export function PlaceSearch({ near, onPick, label = 'Add a place', disabled, ini
   const [busy, setBusy] = useState(false);
   const [offline, setOffline] = useState(false);
   const query = q.trim();
-  // Coordinates pasted from Google Maps are a place already: no search, one row to go there.
-  const pasted = parseCoordinates(query);
+  // A Google Maps link (a share code) is followed to where it points; `shared.for` is the text it answers, so a stale answer is never shown for newer text.
+  const [shared, setShared] = useState<{ for: string; place?: SharedPlace }>();
+  const mapsLink = !!findMapsUrl(query);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- no link in the box: drop the old answer
+    if (!mapsLink) { setShared(undefined); return; }
+    let live = true;
+    void resolveSharedPlace(query).then((place) => { if (live) setShared({ for: query, place }); });
+    return () => { live = false; };
+  }, [query, mapsLink]);
+  const answer = shared?.for === query ? shared.place : undefined;
+  const reading = mapsLink && shared?.for !== query;
+  // Coordinates pasted from Google Maps are a place already: no search, one row to go there. A link with only a named place searches by the shared words.
+  const coords = parseCoordinates(query);
+  const pasted = coords ? { point: coords, name: undefined } : answer && 'point' in answer ? answer : undefined;
+  const searchText = answer && 'search' in answer ? answer.search : query;
+  const skipSearch = !!pasted || (mapsLink && !(answer && 'search' in answer));
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- starting a request: it has to mark itself as loading before the answer comes back
     setOffline(false);
-    if (query.length < MIN_CHARS || parseCoordinates(query)) { setFound(undefined); setBusy(false); return; }
+    if (searchText.length < MIN_CHARS || skipSearch) { setFound(undefined); setBusy(false); return; }
     setBusy(true);
     const ctl = new AbortController();
     const t = setTimeout(() => {
-      searchPlaces(query, { near: centreRef.current, scope, signal: ctl.signal })
+      searchPlaces(searchText, { near: centreRef.current, scope, signal: ctl.signal })
         .then((r) => { setFound(r); setBusy(false); })
         .catch((e: Error) => { if (e.name === 'AbortError') return; setFound(undefined); setOffline(true); setBusy(false); });
     }, WAIT_MS);
     return () => { clearTimeout(t); ctl.abort(); };
     // The centre is read when the search starts; moving the map or adding a stop must not restart a search that is already running.
-  }, [query, scope]);
+  }, [searchText, skipSearch, scope]);
 
   return (
     <>
-      <Field label={label} value={q} onChangeText={(t) => { setQ(t); setScope('nearby'); }} placeholder="Search a place, or paste coordinates" autoCorrect={false} returnKeyType="search" editable={!disabled} />
+      <Field label={label} value={q} onChangeText={(t) => { setQ(t); setScope('nearby'); }} placeholder="Search a place, or paste coordinates or a Google Maps link" autoCorrect={false} returnKeyType="search" editable={!disabled} />
       {disabled ? <Text variant="label" tone="muted">Stop to search. You can still choose on the map.</Text> : null}
       {offline ? <Text variant="label" tone="stop">Search needs a connection.</Text> : null}
+      {reading ? <Text variant="label" tone="muted">Reading the Google Maps link…</Text> : null}
+      {mapsLink && !reading && !pasted && !(answer && 'search' in answer) ? <Text variant="label" tone="muted">Could not read that link. Check the signal, or paste the coordinates.</Text> : null}
       {pasted ? (
         <ListCard>
-          <Row icon={Crosshair} label="Navigate to coordinates" sub={`${pasted.lat.toFixed(5)}, ${pasted.lng.toFixed(5)}`} chevron={false}
-            onPress={() => { onPick({ name: 'Pasted spot', detail: '', point: pasted }); setQ(''); setFound(undefined); setScope('nearby'); }} />
+          <Row icon={Crosshair} label={pasted.name ? `Navigate to ${pasted.name}` : 'Navigate to coordinates'} sub={`${pasted.point.lat.toFixed(5)}, ${pasted.point.lng.toFixed(5)}`} chevron={false}
+            onPress={() => { onPick({ name: pasted.name ?? 'Pasted spot', detail: '', point: pasted.point }); setQ(''); setFound(undefined); setScope('nearby'); }} />
         </ListCard>
       ) : null}
       {found?.widened ? <Text variant="label" tone="muted">Nothing nearby, so this searched everywhere.</Text> : null}
@@ -68,7 +86,7 @@ export function PlaceSearch({ near, onPick, label = 'Add a place', disabled, ini
           {found.places.map((p, i) => <Row key={`${p.name}-${i}`} icon={MapPin} label={p.name} sub={placeSub(p)} chevron={false} onPress={() => { onPick(p); setQ(''); setFound(undefined); setScope('nearby'); }} />)}
           {found.limited ? <Row icon={Globe} label="Search everywhere" sub="Not what you wanted? Look beyond this area." chevron={false} onPress={() => setScope('everywhere')} /> : null}
         </ListCard>
-      ) : found && !busy && !pasted ? <Text variant="label" tone="muted">Nothing found for “{query}”. Try another spelling.</Text> : null}
+      ) : found && !busy && !pasted ? <Text variant="label" tone="muted">Nothing found for “{searchText}”. Try another spelling.</Text> : null}
     </>
   );
 }

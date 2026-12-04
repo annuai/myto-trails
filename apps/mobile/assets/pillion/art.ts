@@ -17,4 +17,10 @@ export const ART: Record<PillionPose, ImageSourcePropType> = {
   'waiting-for-a-ride': require('./waiting-for-a-ride.webp') as number,
   'time-to-rest': require('./time-to-rest.webp') as number,
   'map-reading': require('./map-reading.webp') as number,
+  'ride-day': require('./ride-day.webp') as number,
+  'club-ride': require('./club-ride.webp') as number,
+  'milestone-odometer': require('./milestone-odometer.webp') as number,
+  'weather-sky': require('./weather-sky.webp') as number,
+  'pre-ride-check': require('./pre-ride-check.webp') as number,
+  'bike-care': require('./bike-care.webp') as number,
 };

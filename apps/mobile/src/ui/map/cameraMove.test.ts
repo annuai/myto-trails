@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { size, space } from '@/theme/tokens';
-import { canTilt, compassTop, followView, MAX_FOLLOW_ZOOM, safeMove, TILT_DEG, TILT_LEAD } from './cameraMove';
+import { canTilt, compassTop, followMoveMs, followView, MAX_FOLLOW_ZOOM, safeMove, TILT_DEG, TILT_LEAD } from './cameraMove';
 
 describe('safeMove', () => {
   it('runs the move', () => {
@@ -68,5 +68,22 @@ describe('compassTop', () => {
   });
   it('is told by the live ride how tall its buttons are', () => {
     expect(readFileSync(join(__dirname, '../../../app/ride/live.tsx'), 'utf8')).toMatch(/topRight:/);
+  });
+});
+
+describe('followMoveMs', () => {
+  it('switches between 2D and 3D at once, not as a glide', () => {
+    expect(followMoveMs({ sizeChanged: false, pitchChanged: true, zoomChanged: true, glideMs: 1000 })).toBe(0);
+  });
+  it('lands a new map size at once, eases a zoom and glides between fixes', () => {
+    expect(followMoveMs({ sizeChanged: true, pitchChanged: false, zoomChanged: false, glideMs: 1000 })).toBe(0);
+    expect(followMoveMs({ sizeChanged: false, pitchChanged: false, zoomChanged: true, glideMs: 1000 })).toBe(120);
+    expect(followMoveMs({ sizeChanged: false, pitchChanged: false, zoomChanged: false, glideMs: 1000 })).toBe(1000);
+    expect(followMoveMs({ sizeChanged: false, pitchChanged: false, zoomChanged: false })).toBe(900);
+  });
+  // On iPhone the tilted view also changes the map's inset, and that change can cancel a camera move in flight; standing still, no new fix
+  // came to repair it, so the switch sometimes did nothing. The tilt is set again once the inset has landed.
+  it('sets the tilt again on the next frame, after the map has taken its new inset', () => {
+    expect(readFileSync(join(__dirname, 'OsmMap.tsx'), 'utf8')).toMatch(/requestAnimationFrame\(\(\) => safeMove\(tilt\)\)/);
   });
 });

@@ -28,6 +28,7 @@ import { refreshQuotes } from '@/store/quotes';
 import { ResumeHost } from '@/ResumeHost';
 import { CrashHost } from '@/CrashHost';
 import { NavigateChoiceHost } from '@/NavigateChoiceHost';
+import { ShareHost } from '@/ShareHost';
 import { OsmAskHost } from '@/features/osm/OsmAskHost';
 import { QuickWidgetHost } from '@/QuickWidgetHost';
 import { RideNotificationHost } from '@/RideNotificationHost';
@@ -103,6 +104,7 @@ function Root() {
         <Stack.Screen name="ride/live" options={{ gestureEnabled: false, animation: 'slide_from_bottom' }} />
       </Stack>
       <NavigateChoiceHost />
+      <ShareHost />
       <OsmAskHost />
       <CrashHost />
       <MarkHost />

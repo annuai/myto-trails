@@ -84,6 +84,7 @@ import { TurnCover } from '@/ui/TurnCover';
 import { Icon } from '@/ui/Icon';
 import { IconButton } from '@/ui/IconButton';
 import { fixed, layout, radius, size, space } from '@/theme/tokens';
+import { InkFill } from '@/ui/InkFill';
 import { Theme, useTheme } from '@/theme/ThemeProvider';
 import { nowMs } from '@/lib/clock';
 
@@ -367,15 +368,23 @@ function LiveBody() {
   const statusSince = useStatusSince(live.riders);
   const groupRail = group && live.riders.length > 1 ? <GroupRail tiles={tiles} since={statusSince} onSelect={(t) => showRider(t.id)} onAll={() => setGroupOpen(true)} /> : null;
   const picked = tiles.find((t) => t.id === riderId);
+  // The controls' fill (`controlFill`: lit warm in Contour, plain `raised` in Survey). Dropped while pressed, so the press still shows as the flat darker colour.
+  // The icon and label sit in a View over it: on web a bare icon is painted under the absolute fill layer and vanishes.
+  const lit = (pressed: boolean) => (pressed ? null : <InkFill layer fill={c.controlFill} style={{ borderRadius: radius.control }} />);
   const pauseBtn = (h: number) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={r.paused ? 'Resume ride' : 'Pause ride'} onPress={() => { (r.paused ? buzz.resume : buzz.pause)(); void (r.paused ? r.resume() : r.pause()); }} style={({ pressed }) => ({ flex: 1, minHeight: h, borderRadius: radius.control, backgroundColor: r.paused ? c.accent : pressed ? fixed.darkPressed : c.raised, alignItems: 'center', justifyContent: 'center', gap: space[2] })}>
-      <Icon icon={r.paused ? Play : Pause} size={h > 70 ? 26 : 22} />
-      <Text variant="labelMedium" style={r.paused ? { color: c.accentInk } : undefined}>{r.paused ? 'Resume' : 'Pause'}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={r.paused ? 'Resume ride' : 'Pause ride'} onPress={() => { (r.paused ? buzz.resume : buzz.pause)(); void (r.paused ? r.resume() : r.pause()); }} style={({ pressed }) => ({ flex: 1, minHeight: h, borderRadius: radius.control, overflow: 'hidden', backgroundColor: r.paused ? c.accent : pressed ? fixed.darkPressed : c.raised, alignItems: 'center', justifyContent: 'center', gap: space[2] })}>
+      {({ pressed }) => (<>
+        {r.paused ? null : lit(pressed)}
+        <View style={{ alignItems: 'center', gap: space[2] }}>
+          <Icon icon={r.paused ? Play : Pause} size={h > 70 ? 26 : 22} />
+          <Text variant="labelMedium" style={r.paused ? { color: c.accentInk } : undefined}>{r.paused ? 'Resume' : 'Pause'}</Text>
+        </View>
+      </>)}
     </Pressable>
   );
   const waypointBtn = (h: number) => (
-    <Pressable accessibilityRole="button" accessibilityLabel="Drop a waypoint" onPress={() => { buzz.waypoint(); void useRecorder.getState().addWaypoint().then(() => setDropAt(Date.now())); }} style={({ pressed }) => ({ flex: 1, minHeight: h, borderRadius: radius.control, backgroundColor: pressed ? fixed.darkPressed : c.raised, alignItems: 'center', justifyContent: 'center', gap: space[2] })}>
-      <Icon icon={Flag} size={h > 70 ? 26 : 22} /><Text variant="labelMedium">Waypoint{waypoints.length ? ` · ${waypoints.length}` : ''}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel="Drop a waypoint" onPress={() => { buzz.waypoint(); void useRecorder.getState().addWaypoint().then(() => setDropAt(Date.now())); }} style={({ pressed }) => ({ flex: 1, minHeight: h, borderRadius: radius.control, overflow: 'hidden', backgroundColor: pressed ? fixed.darkPressed : c.raised, alignItems: 'center', justifyContent: 'center', gap: space[2] })}>
+      {({ pressed }) => (<>{lit(pressed)}<View style={{ alignItems: 'center', gap: space[2] }}><Icon icon={Flag} size={h > 70 ? 26 : 22} /><Text variant="labelMedium">Waypoint{waypoints.length ? ` · ${waypoints.length}` : ''}</Text></View></>)}
     </Pressable>
   );
   // SOS is held, like Stop, so a glove or a bump cannot open it. A shorter hold than Stop, because it is the one a hurt rider reaches for.
@@ -384,8 +393,8 @@ function LiveBody() {
   );
 
   const smallBtn = (label: string, icon: typeof Users, onPress: () => void, h: number) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ flex: 1, minHeight: h, borderRadius: radius.control, backgroundColor: pressed ? fixed.darkPressed : c.raised, flexDirection: 'row', gap: space[3], alignItems: 'center', justifyContent: 'center' })}>
-      <Icon icon={icon} size={22} /><Text variant="bodyMedium">{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ flex: 1, minHeight: h, borderRadius: radius.control, overflow: 'hidden', backgroundColor: pressed ? fixed.darkPressed : c.raised, flexDirection: 'row', gap: space[3], alignItems: 'center', justifyContent: 'center' })}>
+      {({ pressed }) => (<>{lit(pressed)}<View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}><Icon icon={icon} size={22} /><Text variant="bodyMedium">{label}</Text></View></>)}
     </Pressable>
   );
 
@@ -402,7 +411,7 @@ function LiveBody() {
       <IconButton size={size.compact} icon={Search} label="Set or change destination" onPress={() => setDestOpen(true)} />
     </View>
   );
-  const holdStop = (h: number) => <HoldButton label="Hold to stop" icon={Square} color={fixed.stopFill} minHeight={h} onComplete={stop} />;
+  const holdStop = (h: number) => <HoldButton label="Hold to stop" icon={Square} color={fixed.stopFill} fill={c.recordFill} minHeight={h} onComplete={stop} />;
   const quickRow = (h: number) => <View style={{ flexDirection: 'row', gap: space[3] }}>{sosBtn(h)}{smallBtn('Report', Megaphone, () => setReportOpen(true), h)}{smallBtn('Group', Users, () => setGroupOpen(true), h)}</View>;
   // The main actions stay at the foot of the screen, whatever else the page holds.
   const actions = (h: number, q: number) => (

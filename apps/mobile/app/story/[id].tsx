@@ -38,19 +38,19 @@ import { justFinishedRide } from '@/lib/justFinished';
 import { shouldAskCondition } from '@/lib/conditions';
 import { outcomeText } from '@/lib/submissionOutcome';
 import { useAuth } from '@/store/auth';
-import { RideMap } from '@/ui/RideMap';
 import { Columns } from '@/ui/Columns';
 import { Screen } from '@/ui/Screen';
 import { Measure } from '@/ui/Measure';
+import { RideHero } from '@/ui/RideHero';
 import { Stat } from '@/ui/Stat';
 import { Text } from '@/ui/Text';
-import { Theme, useTheme } from '@/theme/ThemeProvider';
+import { Theme } from '@/theme/ThemeProvider';
 import { newGround } from '@/lib/newGround';
 import { Reveal } from '@/ui/motion';
 import { motion } from '@/theme/tokens';
 import { useCountUp, useOnce } from '@/ui/motionHooks';
 import { TextButton } from '@/ui/TextButton';
-import { radius, space } from '@/theme/tokens';
+import { space } from '@/theme/tokens';
 
 export default function Story() {
   return <Theme mode="dark" screen><StoryBody /></Theme>;
@@ -59,7 +59,6 @@ export default function Story() {
 function StoryBody() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { c } = useTheme();
   const ride = useRides((s) => s.rides.find((r) => r.id === id));
   const journalCount = useJournal((s) => s.entries.filter((e) => e.rideKey === ride?.startedAt).length);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -130,12 +129,13 @@ function StoryBody() {
       <Columns
         left={<>
       {justEnded ? <HomeOfferCard /> : null}
-      <View style={{ backgroundColor: c.accent, borderRadius: radius.card, padding: space[6], gap: space[1] }}>
-        <Text variant="label" style={{ color: c.accentInk }}>You rode</Text>
-        <Measure parts={distanceKm(play ? +shownKm.toFixed(1) : ride.distanceKm)} size="liveCompact" color={c.accentInk} />
-        <Text variant="label" style={{ color: c.accentInk }}>in {asText(durationParts(play ? Math.round(shownSec) : ride.durationSec))}</Text>
-        {ground && ground.km >= 1 ? <Reveal delay={play ? motion.stagger.max : 0}><Text variant="label" style={{ color: c.accentInk, marginTop: space[2] }}>{asText(distanceKm(+ground.km.toFixed(1)))} of it on ground you had not ridden before</Text></Reveal> : null}
-      </View>
+      <RideHero points={ride.points} breaks={ride.breaks} waypoints={waypoints} ink={{ play, run }} onPress={() => setMapOpen(true)}>
+        <Text variant="label" tone="muted">You rode</Text>
+        <Measure parts={distanceKm(play ? +shownKm.toFixed(1) : ride.distanceKm)} size="liveCompact" />
+        <Text variant="label" tone="muted">in {asText(durationParts(play ? Math.round(shownSec) : ride.durationSec))}</Text>
+        {ground && ground.km >= 1 ? <Reveal delay={play ? motion.stagger.max : 0}><Text variant="label" tone="muted" style={{ marginTop: space[2] }}>{asText(distanceKm(+ground.km.toFixed(1)))} of it on ground you had not ridden before</Text></Reveal> : null}
+      </RideHero>
+      {!ride.sample && ride.points.length >= 2 ? <View style={{ alignItems: 'flex-start', marginBottom: space[3] }}><TextButton label="Replay" onPress={() => setRun((r) => r + 1)} /></View> : null}
       <SectionTitle>Timeline</SectionTitle>
       <View style={{ marginBottom: space[3] }}><RideTimeline ride={ride} /></View>
       <SectionTitle>Highlights</SectionTitle>
@@ -148,8 +148,6 @@ function StoryBody() {
       <View style={{ marginBottom: space[3] }}><RideFuelCard ride={ride} /></View>
         </>}
         right={<>
-      <View style={{ marginTop: 0 }}><RideMap radius={radius.card} points={ride.points} breaks={ride.breaks} waypoints={waypoints} ink={{ play, run }} onPress={() => setMapOpen(true)} /></View>
-      {!ride.sample && ride.points.length >= 2 ? <View style={{ alignItems: 'flex-start', marginTop: space[2] }}><TextButton label="Replay" onPress={() => setRun((r) => r + 1)} /></View> : null}
       {osmNeedsSignIn && !ride.sample ? (
         <Card style={{ gap: space[3], marginTop: space[4] }}>
           <Text variant="bodyMedium">Send this ride to OpenStreetMap</Text>

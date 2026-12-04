@@ -78,7 +78,8 @@ export default function Trails() {
         <>
           <SectionTitle first>Near you</SectionTitle>
           {near.length ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space[3], paddingRight: space[5] }} style={landscape ? undefined : { marginHorizontal: -space[5], paddingLeft: space[5] }}>
+            // flexGrow 0: a horizontal ScrollView grows by default; on Android the trail page's photo strip stretched about 2,000 px tall (2026-12-03).
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space[3], paddingRight: space[5] }} style={[{ flexGrow: 0 }, landscape ? undefined : { marginHorizontal: -space[5], paddingLeft: space[5] }]}>
               {near.map(({ t, km, byRoad }) => <TrailTile key={t.slug} trail={toTrailLike(t)} awayKm={km} byRoad={byRoad} onPress={() => router.push(`/trail/${t.slug}`)} />)}
             </ScrollView>
           ) : <Text variant="label" tone={gpsError ? 'caution' : 'muted'}>{gpsError ?? (fix ? 'Finding trails near you…' : 'Finding your location…')}</Text>}

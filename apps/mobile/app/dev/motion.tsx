@@ -126,6 +126,7 @@ export default function MotionPreview() {
       </Card>
 
       <SectionTitle>{"Everyone's home"}</SectionTitle>
+      {/* The plain sage, not the action cards' gradient: this card carries muted and status text, which the gradient's deep end would drown. */}
       <Card style={{ gap: space[3], ...(everyone ? { backgroundColor: c.cardTint.sage } : null) }}>
         {everyone ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>

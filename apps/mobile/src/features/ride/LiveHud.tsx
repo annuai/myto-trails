@@ -43,7 +43,7 @@ export function TurnCard({ instruction, compact, onStop, stopLabel = 'Stop guidi
   const tile = compact ? size.button : size.bigButton;
   return (
     // The shared Card surface, floating: padded its own way, outlined when off the route, and not clipped so its shadow shows.
-    <Card padded={false} style={{ padding: space[3], gap: space[2], borderWidth: size.rule, borderColor: i.off ? c.caution : c.card, overflow: 'visible', ...shadow.ride }}>
+    <Card padded={false} fill={c.hudFill} style={{ padding: space[3], gap: space[2], borderWidth: size.rule, borderColor: i.off ? c.caution : c.hudFill.colors[c.hudFill.colors.length - 1]!, overflow: 'visible', ...shadow.ride }}>
       <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: space[4], opacity: shown }}>
         <View style={{ width: tile, height: tile, borderRadius: radius.control, backgroundColor: i.off ? c.caution : c.accent, alignItems: 'center', justifyContent: 'center' }}>
           <Icon icon={TURN_ICON[i.kind]} size={compact ? size.target : size.pin + space[2]} strokeWidth={2.25} color={c.accentInk} />
@@ -74,8 +74,9 @@ export function StatsStrip({ distance, time, speed, paused, note }: { distance: 
   const cell = (label: string, value: string) => (
     <View style={{ flex: 1, gap: space.half }}><Text variant="caption" tone="muted" numberOfLines={1}>{label}</Text><Text variant="liveSecondaryCompact" numberOfLines={1} adjustsFontSizeToFit>{value}</Text></View>
   );
+  const { c } = useTheme();
   return (
-    <Card padded={false} style={{ paddingHorizontal: space[4], paddingVertical: space[2], gap: space.half }}>
+    <Card padded={false} fill={c.hudFill} style={{ paddingHorizontal: space[4], paddingVertical: space[2], gap: space.half }}>
       <View style={{ flexDirection: 'row', gap: space[3] }}>
         {cell(`Distance (${distance.unit})`, distance.value)}
         {cell(paused ? 'Paused' : 'Time', time)}

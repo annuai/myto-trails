@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>AppGroupIdentifier</key>
+	<string>group.com.myto-moto.myto</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
@@ -66,7 +68,7 @@
 		<string>_expo._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Myto Moto uses the camera to photograph your licence, registration, insurance and PUC. The photos stay on this phone.</string>
+	<string>Myto Moto uses the camera to photograph your licence, registration, insurance and PUC, and to add a photo to a ride card you share. The photos stay on this phone.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Myto Moto asks for Face ID before it shows a photo of your documents.</string>
 	<key>NSLocalNetworkUsageDescription</key>
@@ -89,7 +91,7 @@
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Myto Moto saves club photos to your photo library when you tap Save.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Myto Moto uses your photos for your profile picture, your bike, club covers, club posts and the photos of your documents.</string>
+	<string>Myto Moto uses your photos for your profile picture, your bike, club covers, club posts, the photos of your documents and a photo on a ride card you share.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
@@ -144,6 +146,6 @@
 	<key>UIUserInterfaceStyle</key>
 	<string>Automatic</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
-	<false/>
+	<true/>
 </dict>
 </plist>

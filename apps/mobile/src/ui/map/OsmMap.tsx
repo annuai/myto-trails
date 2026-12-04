@@ -6,9 +6,10 @@ import { Box, LocateFixed, Map as FlatMap, Maximize2, Minimize2, Users } from 'l
 import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from '@maplibre/maplibre-react-native';
 import type { LatLng } from '@/lib/geo';
 import { fixed, size, space } from '@/theme/tokens';
+import { splitAlpha } from '@/theme/color';
 import { clusterMarks } from '@/lib/riderClusters';
 import { norm, turnBetween, unwrapBearing } from '@/lib/rideCamera';
-import { canTilt, compassTop, followView, MAX_FOLLOW_ZOOM, MIN_FOLLOW_ZOOM, safeMove } from './cameraMove';
+import { canTilt, compassTop, followMoveMs, followView, MAX_FOLLOW_ZOOM, MIN_FOLLOW_ZOOM, safeMove } from './cameraMove';
 import { RiderPuck } from './RiderPuck';
 import { useAppearance } from '@/store/appearance';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -34,7 +35,7 @@ const GUIDE_COLOR = fixed.position;
 /** How far round a finger a waypoint still counts as pressed: the dot itself is too small to aim at. */
 const WAYPOINT_HITBOX = { top: size.target / 2, right: size.target / 2, bottom: size.target / 2, left: size.target / 2 };
 /** How long the camera takes to glide to the rider's next position (positions come about a second apart), to fly back to them, and to fit the whole group. */
-const FOLLOW_EASE_MS = 900, RECENTER_MS = 800, GROUP_VIEW_MS = 900, ZOOM_EASE_MS = 120, TILT_MS = 500;
+const FOLLOW_EASE_MS = 900, RECENTER_MS = 800, GROUP_VIEW_MS = 900;
 /** The zoom a map for choosing a spot opens at: a town and its streets. */
 const PICK_ZOOM = 14;
 /** The bearing is read at most this often while the camera moves. */
@@ -42,7 +43,7 @@ const BEARING_READ_MS = 100;
 /** If the map stays this far from the way it was told to face for this long, the camera is set again outright (see the effect below). */
 const OFF_DEG = 40, OFF_MS = 2000;
 
-function OsmMapView({ height, line: route, heat, track, trackBreaks, position, accuracy, waypoints, onWaypoint, riders, riderMarks, destination, guide, regroup, onTap, follow, focus, heading, arrowHeading, glideMs, covered, onPicker, pickFrom, onCenter, debug, pointer, dark: darkProp, onFullscreen, fullscreen, radius = 0, interactive = true }: OsmMapProps) {
+function OsmMapView({ height, line: route, heat, track, trackBreaks, position, accuracy, waypoints, onWaypoint, riders, riderMarks, destination, guide, regroup, onTap, follow, focus, heading, arrowHeading, glideMs, covered, onPicker, pickFrom, onCenter, debug, pointer, dark: darkProp, veil, onFullscreen, fullscreen, radius = 0, interactive = true }: OsmMapProps) {
   const dark = useMapDark(darkProp);
   const camera = useRef<CameraRef>(null);
   const [zoom, setZoom] = useState(FOLLOW_ZOOM);
@@ -113,15 +114,28 @@ function OsmMapView({ height, line: route, heat, track, trackBreaks, position, a
     const stop = { center: [position.lng, position.lat] as [number, number], zoom: view.zoom, pitch: view.pitch, bearing: heading === undefined ? undefined : norm(camBearing.current), padding };
     const last = lastView.current, mapSize = `${box.w}x${box.h}`;
     // A map of a new size (the phone turned) is set on the rider at once: gliding there would show them off their place for a second.
-    const duration = last.size !== mapSize ? 0 : last.pitch !== view.pitch ? TILT_MS : last.zoom !== view.zoom ? ZOOM_EASE_MS : glideMs ?? FOLLOW_EASE_MS;
+    const pitchChanged = last.pitch !== view.pitch;
+    const duration = followMoveMs({ sizeChanged: last.size !== mapSize, pitchChanged, zoomChanged: last.zoom !== view.zoom, glideMs });
     lastView.current = { zoom: view.zoom, pitch: view.pitch, size: mapSize };
+    // 2D / 3D is a jump, set twice: the tilted view also changes the map's inset on iPhone, which can cancel a move in flight (see followMoveMs).
+    if (pitchChanged && !flyNext.current) {
+      const tilt = () => camera.current?.jumpTo(stop);
+      safeMove(tilt);
+      requestAnimationFrame(() => safeMove(tilt));
+      return;
+    }
     // A move that does not land (map not drawn yet, or already closing) is dropped: the next position moves the camera.
     if (flyNext.current) { flyNext.current = false; safeMove(() => camera.current?.flyTo({ ...stop, duration: RECENTER_MS })); }
     // A steady glide at a constant speed over the time between fixes, as the pointer makes: an eased move would speed up and slow down every second.
     else safeMove(() => camera.current?.easeTo({ ...stop, duration, easing: 'linear' }));
   }, [follow, following, position?.lat, position?.lng, heading, view, inset, box.w, box.h]); // eslint-disable-line react-hooks/exhaustive-deps -- one camera move per new fix, follow change or change of view; `stop` is rebuilt from these values
   // Left where the rider moved it, the map still leans or flattens when they ask.
-  useEffect(() => { if (follow && !following) safeMove(() => camera.current?.setStop({ pitch: view.pitch, duration: TILT_MS, easing: 'ease' })); }, [view.pitch]); // eslint-disable-line react-hooks/exhaustive-deps -- only a change of tilt; following moves carry it themselves
+  useEffect(() => {
+    if (!follow || following) return;
+    const tilt = () => camera.current?.setStop({ pitch: view.pitch, duration: 0 });
+    safeMove(tilt);
+    requestAnimationFrame(() => safeMove(tilt));
+  }, [view.pitch]); // eslint-disable-line react-hooks/exhaustive-deps -- only a change of tilt; following moves carry it themselves
   // A closed loop on the camera: the moves above are asked for and not checked, and a move the phone drops would leave the map facing the wrong way for good. If the measured bearing stays far from the wanted one, the camera is set to it outright.
   useEffect(() => {
     if (!follow || !following || !position || heading === undefined) { offSince.current = 0; return; }
@@ -156,6 +170,8 @@ function OsmMapView({ height, line: route, heat, track, trackBreaks, position, a
     <View onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} style={{ height: height === 'fill' ? undefined : height, flex: height === 'fill' ? 1 : undefined, borderRadius: radius, overflow: 'hidden' }}>
       <Map mapStyle={mapStyle} onDidFailLoadingMap={onLoadFailed} attribution={interactive} logo={interactive} attributionPosition={{ bottom: ornamentBottom, right: space[2] }} logoPosition={{ bottom: ornamentBottom, left: (insetMap ? 0 : coverLeft) + space[2] }} contentInset={inset} onDidFinishLoadingMap={fitOnFirstLoad} onRegionWillChange={(e) => { if (e.nativeEvent.userInteraction && follow) setFollowing(false); }} onRegionIsChanging={(e) => readBearing(e.nativeEvent.bearing)} onRegionDidChange={(e) => { const c = { lng: e.nativeEvent.center[0], lat: e.nativeEvent.center[1] }; onCenter?.(c); onViewChange({ center: c, bounds: e.nativeEvent.bounds }); setZoom(e.nativeEvent.zoom); bearingAt.current = 0; readBearing(e.nativeEvent.bearing); if (e.nativeEvent.userInteraction && follow) setFollowing(false); }} compassPosition={{ top: compassTop(covered?.topRight), right: space[3] }} style={{ flex: 1 }} dragPan={interactive} touchZoom={interactive && !(follow && following)} doubleTapZoom={interactive && !(follow && following)} onPress={onTap ? (e) => onTap({ lat: e.nativeEvent.lngLat[1], lng: e.nativeEvent.lngLat[0] }) : undefined}>
         <Camera ref={camera} initialViewState={pickFrom ? { center: [pickFrom.lng, pickFrom.lat], zoom: PICK_ZOOM, bearing: 0, padding: undefined } : follow && position ? { center: [position.lng, position.lat], zoom: view.zoom, pitch: view.pitch, bearing: heading ?? 0, padding } : bounds ? { bounds, padding: FIT_PADDING } : start.kind === 'bounds' ? { bounds: start.bounds, padding: FIT_PADDING } : { center: start.center, zoom: start.zoom }} />
+        {/* First of the app's layers, so it lies over the base map and under every line and dot drawn after it. */}
+        {veil ? <Layer id="veil" type="background" paint={{ 'background-color': splitAlpha(veil).color, 'background-opacity': splitAlpha(veil).alpha }} /> : null}
         <GeoJSONSource id="heat-dots" data={heatDots}><Layer id="heat-glow" type="heatmap" paint={heatPaint.glow as never} /></GeoJSONSource>
         <GeoJSONSource id="heat-lines" data={heatLines}>
           <Layer id="heat-halo" type="line" layout={heatLineLayout as never} paint={heatPaint.halo as never} />

@@ -57,7 +57,7 @@ import { SectionTitle } from '@/ui/Header';
 import { HeroCard, ProgressBar } from '@/ui/HeroCard';
 import { ListCard } from '@/ui/ListCard';
 import { Row } from '@/ui/ListCard';
-import { RideMap } from '@/ui/RideMap';
+import { RideTicket } from '@/features/ride/RideTicket';
 import { Screen } from '@/ui/Screen';
 import { Stat } from '@/ui/Stat';
 import { Text } from '@/ui/Text';
@@ -306,15 +306,7 @@ export default function Home() {
       <SectionTitle>Your latest ride</SectionTitle>
       {latest ? (
         <ScalePressable scaleTo={0.98} accessibilityRole="button" accessibilityLabel={`Open the story of ${latest.name}`} onPress={() => router.push(`/story/${latest.id}`)}>
-        <Card padded={false}>
-          <RideMap points={latest.points} breaks={latest.breaks} />
-          <View style={{ padding: space[5], gap: space[4] }}>
-            <Text variant="bodyMedium">{latest.name}{latest.sample ? ' (sample)' : ''}</Text>
-            <View style={{ flexDirection: 'row' }}>
-              <Stat parts={durationParts(latest.durationSec)} label="Duration" /><Stat parts={distanceKm(latest.distanceKm)} label="Distance" /><Stat parts={speedKmh(latest.maxKmh)} label="Top speed" />
-            </View>
-          </View>
-        </Card>
+        <RideTicket ride={latest} rides={rides} />
         </ScalePressable>
       ) : <EmptyState icon={RouteIcon} title="Your first ride starts here" body="Tap Ride below and go. We keep the route, the distance and what it cost." />}
       {latest ? <View style={{ marginTop: space[3], gap: space[3] }}>

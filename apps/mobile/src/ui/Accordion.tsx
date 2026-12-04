@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, View } from 'react-native';
 import { ChevronDown } from 'lucide-react-native';
-import { useTheme } from '@/theme/ThemeProvider';
-import { radius, space, size } from '@/theme/tokens';
+import { space, size } from '@/theme/tokens';
 import { accordion } from './Accordion.tokens';
+import { Surface } from './Card';
 import { Icon } from './Icon';
 import { Text } from './Text';
 import { EASE, ScalePressable, useReducedMotion } from './motion';
@@ -15,7 +15,6 @@ import { useAnimatedValue } from './useAnimatedValue';
  * button that is expanded or collapsed; the chevron turns and the body moves over 300 ms, or at once when the phone asks for less motion.
  */
 export function AccordionItem({ title, subtitle, leading, trailing, open, onToggle, children }: { title: string; subtitle?: string; leading?: ReactNode; /** Shown in place of the chevron, for a state such as "checked". */ trailing?: ReactNode; open: boolean; onToggle: () => void; children: ReactNode }) {
-  const { c } = useTheme();
   const reduced = useReducedMotion();
   const height = useAnimatedValue(0);
   const turn = useAnimatedValue(open ? 1 : 0);
@@ -30,7 +29,7 @@ export function AccordionItem({ title, subtitle, leading, trailing, open, onTogg
     Animated.timing(turn, { toValue: open ? 1 : 0, duration: accordion.durationMs, easing: EASE, useNativeDriver: true }).start();
   }, [open, content, reduced, height, turn]);
   return (
-    <View style={{ backgroundColor: c.card, borderRadius: radius.card, overflow: 'hidden' }}>
+    <Surface>
       <ScalePressable
         scaleTo={0.99}
         accessibilityRole="button"
@@ -55,6 +54,6 @@ export function AccordionItem({ title, subtitle, leading, trailing, open, onTogg
           {children}
         </View>
       </Animated.View>
-    </View>
+    </Surface>
   );
 }
