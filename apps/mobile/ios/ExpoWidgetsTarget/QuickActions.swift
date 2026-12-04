@@ -11,6 +11,6 @@ struct QuickActions: Widget {
     }
     .configurationDisplayName("Quick actions")
     .description("Start or pause a ride, SOS, group ride and check-in.")
-    .supportedFamilies([.systemSmall, .systemMedium])
+    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
   }
 }
