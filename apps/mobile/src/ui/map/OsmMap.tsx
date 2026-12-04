@@ -9,7 +9,7 @@ import { fixed, size, space } from '@/theme/tokens';
 import { splitAlpha } from '@/theme/color';
 import { clusterMarks } from '@/lib/riderClusters';
 import { norm, turnBetween, unwrapBearing } from '@/lib/rideCamera';
-import { canTilt, compassTop, followView, MAX_FOLLOW_ZOOM, MIN_FOLLOW_ZOOM, safeMove } from './cameraMove';
+import { canTilt, compassTop, followMoveMs, followView, MAX_FOLLOW_ZOOM, MIN_FOLLOW_ZOOM, safeMove } from './cameraMove';
 import { RiderPuck } from './RiderPuck';
 import { useAppearance } from '@/store/appearance';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -35,7 +35,7 @@ const GUIDE_COLOR = fixed.position;
 /** How far round a finger a waypoint still counts as pressed: the dot itself is too small to aim at. */
 const WAYPOINT_HITBOX = { top: size.target / 2, right: size.target / 2, bottom: size.target / 2, left: size.target / 2 };
 /** How long the camera takes to glide to the rider's next position (positions come about a second apart), to fly back to them, and to fit the whole group. */
-const FOLLOW_EASE_MS = 900, RECENTER_MS = 800, GROUP_VIEW_MS = 900, ZOOM_EASE_MS = 120, TILT_MS = 500;
+const FOLLOW_EASE_MS = 900, RECENTER_MS = 800, GROUP_VIEW_MS = 900;
 /** The zoom a map for choosing a spot opens at: a town and its streets. */
 const PICK_ZOOM = 14;
 /** The bearing is read at most this often while the camera moves. */
@@ -114,15 +114,28 @@ function OsmMapView({ height, line: route, heat, track, trackBreaks, position, a
     const stop = { center: [position.lng, position.lat] as [number, number], zoom: view.zoom, pitch: view.pitch, bearing: heading === undefined ? undefined : norm(camBearing.current), padding };
     const last = lastView.current, mapSize = `${box.w}x${box.h}`;
     // A map of a new size (the phone turned) is set on the rider at once: gliding there would show them off their place for a second.
-    const duration = last.size !== mapSize ? 0 : last.pitch !== view.pitch ? TILT_MS : last.zoom !== view.zoom ? ZOOM_EASE_MS : glideMs ?? FOLLOW_EASE_MS;
+    const pitchChanged = last.pitch !== view.pitch;
+    const duration = followMoveMs({ sizeChanged: last.size !== mapSize, pitchChanged, zoomChanged: last.zoom !== view.zoom, glideMs });
     lastView.current = { zoom: view.zoom, pitch: view.pitch, size: mapSize };
+    // 2D / 3D is a jump, set twice: the tilted view also changes the map's inset on iPhone, which can cancel a move in flight (see followMoveMs).
+    if (pitchChanged && !flyNext.current) {
+      const tilt = () => camera.current?.jumpTo(stop);
+      safeMove(tilt);
+      requestAnimationFrame(() => safeMove(tilt));
+      return;
+    }
     // A move that does not land (map not drawn yet, or already closing) is dropped: the next position moves the camera.
     if (flyNext.current) { flyNext.current = false; safeMove(() => camera.current?.flyTo({ ...stop, duration: RECENTER_MS })); }
     // A steady glide at a constant speed over the time between fixes, as the pointer makes: an eased move would speed up and slow down every second.
     else safeMove(() => camera.current?.easeTo({ ...stop, duration, easing: 'linear' }));
   }, [follow, following, position?.lat, position?.lng, heading, view, inset, box.w, box.h]); // eslint-disable-line react-hooks/exhaustive-deps -- one camera move per new fix, follow change or change of view; `stop` is rebuilt from these values
   // Left where the rider moved it, the map still leans or flattens when they ask.
-  useEffect(() => { if (follow && !following) safeMove(() => camera.current?.setStop({ pitch: view.pitch, duration: TILT_MS, easing: 'ease' })); }, [view.pitch]); // eslint-disable-line react-hooks/exhaustive-deps -- only a change of tilt; following moves carry it themselves
+  useEffect(() => {
+    if (!follow || following) return;
+    const tilt = () => camera.current?.setStop({ pitch: view.pitch, duration: 0 });
+    safeMove(tilt);
+    requestAnimationFrame(() => safeMove(tilt));
+  }, [view.pitch]); // eslint-disable-line react-hooks/exhaustive-deps -- only a change of tilt; following moves carry it themselves
   // A closed loop on the camera: the moves above are asked for and not checked, and a move the phone drops would leave the map facing the wrong way for good. If the measured bearing stays far from the wanted one, the camera is set to it outright.
   useEffect(() => {
     if (!follow || !following || !position || heading === undefined) { offSince.current = 0; return; }

@@ -41,3 +41,14 @@ export function followView({ tilted, zoom, covered, height }: { tilted: boolean;
   const lead = tilted ? Math.max(0, height - top - bottom) * TILT_LEAD : 0;
   return { pitch: tilted ? TILT_DEG : 0, zoom: Math.min(MAX_FOLLOW_ZOOM, zoom + (tilted ? TILT_ZOOM : 0)), padding: { top: top + lead, right: 0, bottom, left } };
 }
+
+const ZOOM_EASE_MS = 120, FOLLOW_EASE_MS = 900;
+/**
+ * How long the following camera takes to its next stop. A switch between 2D and 3D is instant: as a 500 ms glide it was cut short by the
+ * map's new inset on iPhone and, standing still, nothing moved it again. A new map size (the phone turned) also lands at once; a pinch eases
+ * briefly; otherwise the camera glides over the time between fixes.
+ */
+export function followMoveMs(c: { sizeChanged: boolean; pitchChanged: boolean; zoomChanged: boolean; glideMs?: number }): number {
+  if (c.sizeChanged || c.pitchChanged) return 0;
+  return c.zoomChanged ? ZOOM_EASE_MS : c.glideMs ?? FOLLOW_EASE_MS;
+}
