@@ -154,7 +154,8 @@ export default function TrailDetail() {
       {gallery.length ? (
         <>
           <SectionTitle>Photos</SectionTitle>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space[3], paddingRight: space[5] }} style={landscape ? undefined : { marginHorizontal: -space[5], paddingLeft: space[5] }}>
+          {/* flexGrow 0: a horizontal ScrollView grows by default, and on Android this strip stretched about 2,000 px tall, a blank page that also took the vertical swipes (2026-12-03). */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space[3], paddingRight: space[5] }} style={[{ flexGrow: 0 }, landscape ? undefined : { marginHorizontal: -space[5], paddingLeft: space[5] }]}>
             {gallery.map((m) => (
               <View key={m.position} style={{ width: media.trailPhotoW, gap: space[2] }}>
                 <Image source={{ uri: m.variants['800'] ?? m.variants['400'] }} accessibilityLabel={m.altText} style={{ width: media.trailPhotoW, height: media.trailPhotoH, borderRadius: radius.card }} resizeMode="cover" />

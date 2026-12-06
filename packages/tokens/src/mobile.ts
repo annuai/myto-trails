@@ -48,9 +48,48 @@ export type Palette = {
    * Neighbouring entries differ in hue, so riders who sort next to each other are easy to tell apart. More riders than colours wrap round.
    */
   riders: readonly string[];
-  /** Page background: the paper colour in the middle, a touch lighter and warmer at the top, a hint of survey blue at the bottom. */
+  /** Page background: the paper colour in the middle, a touch lighter at the top, a warm hint of the brand red at the bottom (never blue). */
   gradient: readonly [string, string, string];
+  /** The accent as a surface (an accent button, a progress bar in the accent): text on it is `accentInk`. One colour is a plain fill. */
+  accentFill: InkFill;
+  /** The Record button as a surface. Its white arrow needs 3:1 on every stop. */
+  recordFill: InkFill;
+  /** Surfaces that are dark in both modes (the action banner, the ride bar). Dark-palette text reads on every stop. */
+  nightFill: InkFill;
+  /** The hero card's fill by time of day (`skyAt` in the app). Text tones read on every stop (4.5:1); one colour is a plain card. */
+  sky: { dawn: readonly string[]; day: readonly string[]; dusk: readonly string[]; night: readonly string[] };
+  /** The tint of shadows: black for a plain shadow, a colour for a glow. */
+  glow: string;
+  /** A light top edge on raised surfaces (cards, soft buttons), as if lit from above. Equal to `card` where a theme has none. */
+  rim: string;
+  /** The light across the top of a filled button, from its top edge to clear (`sheen` in a theme's button recipe). */
+  sheen: readonly [string, string];
+  /** The topographic contour lines drawn over the top of a page (decoration only). Fully clear where a theme has none. */
+  contour: string;
+  /** The action cards' tints as surfaces (`cardTint`, lit from the top left in Contour). `ink` and `tintMuted` read on every stop (4.5:1). */
+  tintFill: { clay: InkFill; sage: InkFill; sand: InkFill; sky: InkFill };
+  /** The quieter text on an action card (its detail line): 4.5:1 or more on every stop of every `tintFill`. Survey's is `tabLabel`. */
+  tintMuted: string;
+  /** A soft well behind an icon on a tinted or lit surface (the action cards' icons). Fully clear where a theme has none. */
+  well: string;
+  /** The live ride screen's big controls (Pause, Waypoint, Report, Group): `raised` in Survey, lit warm from the top left in Contour. `ink` reads on every stop (7:1). */
+  controlFill: InkFill;
+  /** The cards over the live ride map (the turn card, the numbers): `card` in Survey, a warm glow fading to `card` in Contour. Text tones read on every stop (4.5:1). */
+  hudFill: InkFill;
 };
+
+/** The roles the Survey look leaves plain: solid fills, a card-coloured sky, black shadows, no rim and no contour lines. */
+const plain = (p: { accent: string; record: string; card: string; raised: string; cardTint: Palette["cardTint"] }) => ({
+  accentFill: { colors: [p.accent], start: { x: 0, y: 0 }, end: { x: 1, y: 1 } },
+  recordFill: { colors: [p.record], start: { x: 0, y: 0 }, end: { x: 1, y: 1 } },
+  nightFill: inkFillBlack,
+  sky: { dawn: [p.card], day: [p.card], dusk: [p.card], night: [p.card] },
+  glow: "#000000", rim: p.card, contour: "rgba(0,0,0,0)", sheen: ["rgba(255,255,255,0)", "rgba(255,255,255,0)"],
+  tintFill: { clay: solid(p.cardTint.clay), sage: solid(p.cardTint.sage), sand: solid(p.cardTint.sand), sky: solid(p.cardTint.sky) },
+  well: "rgba(0,0,0,0)",
+  controlFill: solid(p.raised), hudFill: solid(p.card),
+}) as const;
+function solid(color: string): InkFill { return { colors: [color], start: { x: 0, y: 0 }, end: { x: 1, y: 1 } }; }
 
 /** The light palette. */
 export const light: Palette = {
@@ -60,7 +99,9 @@ export const light: Palette = {
   onInk: "#ffffff", tabLabel: "#58524d", edge: "#857e77", inkFill: inkFillBlack, record: "#b0442e", bar: "#ffffff", logo: "#1a1a1a",
   cardTint: { clay: "#efcfc2", sage: "#cfe0c8", sand: "#e8dccb", sky: "#cfdde8" },
   riders: ["#1e7380", "#a34393", "#5a6e1c", "#5241aa", "#89613e", "#b03b66", "#3d7157", "#8644a7"],
-  gradient: ["#f8f4ef", "#f2ede8", "#e7ebee"],
+  gradient: ["#f8f4ef", "#f2ede8", "#efe6df"],
+  tintMuted: "#58524d",
+  ...plain({ accent: "#1f4a6b", record: "#b0442e", card: "#fbf9f6", raised: "#f2f0ec", cardTint: { clay: "#efcfc2", sage: "#cfe0c8", sand: "#e8dccb", sky: "#cfdde8" } }),
 };
 
 /** The dark palette, used at night and in ride mode. */
@@ -71,7 +112,9 @@ export const dark: Palette = {
   onInk: "#121211", tabLabel: "#bdb7b0", edge: "#7f7a73", inkFill: inkFillCream, record: "#b0442e", bar: "#1c1c1a", logo: "#ffffff",
   cardTint: { clay: "#4a2f27", sage: "#2f3d2f", sand: "#3d352a", sky: "#27363f" },
   riders: ["#45c0d3", "#ca7dbd", "#afd147", "#988cd4", "#bb8f68", "#d47d9d", "#6aaf8c", "#b484cd"],
-  gradient: ["#1b1b19", "#121211", "#0f1317"],
+  gradient: ["#1c1817", "#121211", "#100e0e"],
+  tintMuted: "#bdb7b0",
+  ...plain({ accent: "#8fbbdc", record: "#b0442e", card: "#1c1c1a", raised: "#242422", cardTint: { clay: "#4a2f27", sage: "#2f3d2f", sand: "#3d352a", sky: "#27363f" } }),
 };
 
 /** Four soft tints (sand, sage, clay, sky), kept outside the two palettes. */

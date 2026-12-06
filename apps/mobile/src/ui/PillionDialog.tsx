@@ -8,6 +8,7 @@ import { layout, motion, radius, scrim, shadow, space } from '@/theme/tokens';
 import { Button } from './Button';
 import { ARRIVE, EXIT } from './motion';
 import { WaveDog } from './mascot/WaveDog';
+import { useSurfaceEdge } from './Card';
 import { Text } from './Text';
 import { TextButton } from './TextButton';
 import { useAnimatedValue } from './useAnimatedValue';
@@ -32,6 +33,7 @@ function Art({ visit }: { visit: Visit }) {
  */
 export function PillionDialog({ visit, onClose, onAction }: { visit: Visit; onClose: () => void; onAction: () => void }) {
   const { c } = useTheme();
+  const edge = useSurfaceEdge();
   const enter = useAnimatedValue(0);
   const pose = POSES[visit.pose];
   const bleed = pose.bleed === 'right';
@@ -43,7 +45,7 @@ export function PillionDialog({ visit, onClose, onAction }: { visit: Visit; onCl
       <Animated.View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: scrim.sheet, opacity: enter }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => close()} style={{ flex: 1 }} />
       </Animated.View>
-      <Animated.View style={{ width: '100%', maxWidth: layout.barMax, backgroundColor: c.card, borderRadius: radius.card, overflow: 'hidden', ...shadow.bar, opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [t.rise, 0] }) }] }}>
+      <Animated.View style={{ width: '100%', maxWidth: layout.barMax, backgroundColor: c.card, borderRadius: radius.card, overflow: 'hidden', ...shadow.bar, ...edge, opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [t.rise, 0] }) }] }}>
         <View style={{ paddingTop: scene ? 0 : space[5], paddingLeft: bleed ? space[5] : 0, alignItems: bleed ? 'flex-end' : 'center' }}>
           <Art visit={visit} />
         </View>

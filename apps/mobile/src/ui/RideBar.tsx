@@ -3,7 +3,7 @@ import { useDistanceUnit } from '@/store/region';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Theme } from '@/theme/ThemeProvider';
-import { dark, inkSolid, space, layout, radius, shadow, size } from '@/theme/tokens';
+import { dark, inkSolid, space, layout, radius, shadow, size, glove } from '@/theme/tokens';
 import { useChrome } from '@/store/chrome';
 import { useRecorder } from '@/store/recorder';
 import { clock } from '@/lib/format';
@@ -29,7 +29,7 @@ export function RideBar() {
   if (!running || sheetOpen) return null;
   return (
     <Theme mode="dark" fixed>
-      <Pressable accessibilityRole="button" accessibilityLabel="Open the live ride" onPress={() => router.push('/ride/live')}
+      <Pressable {...glove} accessibilityRole="button" accessibilityLabel="Open the live ride" onPress={() => router.push('/ride/live')}
         style={{ position: 'absolute', alignSelf: 'center', width: '92%', maxWidth: layout.barMax, bottom: landscape ? rideBar.bottomLandscape : rideBar.bottom, height: size.button, borderRadius: radius.thumb, backgroundColor: inkSolid, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space[5], ...shadow.ride }}>
         <InkFill always layer style={{ borderRadius: radius.thumb }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>

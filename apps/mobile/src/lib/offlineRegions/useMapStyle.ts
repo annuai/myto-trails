@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LatLng } from '@/lib/geo';
-import { mapStyleUrl } from '@/ui/map/style';
+import { MAP_SCALE, MAP_STYLE_URL, mapStyleUrl } from '@/ui/map/style';
 import darkStyle from '../../../assets/offline-map/dark.json';
 import liberty from '../../../assets/offline-map/liberty.json';
 import { ensureOfflineAssets } from './offlineAssets';
 import { FileMode, File as ExpoFile } from 'expo-file-system';
-import { chooseStyle, composeLocalStyle, isPmtilesHeader, nextScope, SWITCH_GAP_MS, viewportInRegions, type LocalPaths, type Scope, type StyleJson, type Viewport } from './style';
+import { chooseStyle, composeLocalStyle, isPmtilesHeader, scaleStyle, nextScope, SWITCH_GAP_MS, viewportInRegions, type LocalPaths, type Scope, type StyleJson, type Viewport } from './style';
 import type { Installed } from './manifest';
 import { listInstalled } from './store';
 
@@ -71,8 +71,10 @@ export function useMapStyle(dark: boolean, center?: LatLng): { style: string; is
 
   const onViewChange = useCallback((v: Viewport) => { latest.current = v; evaluate(); }, [evaluate]);
 
-  const local = useMemo(() => (ready ? JSON.stringify(composeLocalStyle((dark ? darkStyle : liberty) as unknown as StyleJson, ready.installed, ready.paths)) : undefined), [ready, dark]);
+  const local = useMemo(() => (ready ? JSON.stringify(scaleStyle(composeLocalStyle((dark ? darkStyle : liberty) as unknown as StyleJson, ready.installed, ready.paths), MAP_SCALE)) : undefined), [ready, dark]);
   // Only a failure of the local style is remembered; the online URL failing (e.g. no signal) must not block the local style arriving later.
-  const chosen = chooseStyle(mapStyleUrl(dark), local, localFailed, inside);
+  // Online: the bundled copy of the same style, scaled; a provider set by EXPO_PUBLIC_MAP_STYLE_URL is used as given, since its layers are not ours to resize.
+  const online = useMemo(() => (MAP_STYLE_URL ? mapStyleUrl(dark) : JSON.stringify(scaleStyle((dark ? darkStyle : liberty) as unknown as StyleJson, MAP_SCALE))), [dark]);
+  const chosen = chooseStyle(online, local, localFailed, inside);
   return { ...chosen, onLoadFailed: () => { if (chosen.isLocal) setLocalFailed(true); }, onViewChange };
 }

@@ -35,6 +35,10 @@ export function LiveCamera({ ref, device, zoom, uniforms }: { ref: Ref<LiveCamer
   // output while frames are in flight. The per-frame Skia objects are disposed so a long session does not grow without bound.
   const onFrame = useCallback((frame: Frame, render: (draw: (state: { frameTexture: SkImage; canvas: SkCanvas }) => void) => void) => {
     'worklet';
+    // Read here: the frame is only valid until the end of this call. A front camera's frame is mirrored; it comes out upside-down in the viewfinder, so it is turned half way round (the app's own fix, seen on a phone 2026-12-06).
+    const selfie = frame.isMirrored;
+    const rawW = frame.width;
+    const rawH = frame.height;
     render(({ frameTexture, canvas }) => {
       'worklet';
       if (!filmEffect) return;
@@ -47,6 +51,7 @@ export function LiveCamera({ ref, device, zoom, uniforms }: { ref: Ref<LiveCamer
       const filter = Skia.ImageFilter.MakeRuntimeShader(builder, null, null);
       const paint = Skia.Paint();
       paint.setImageFilter(filter);
+      if (selfie) canvas.rotate(180, rawW / 2, rawH / 2);
       canvas.drawImage(frameTexture, 0, 0, paint);
       paint.dispose(); filter.dispose(); builder.dispose();
     });
@@ -61,6 +66,8 @@ export function LiveCamera({ ref, device, zoom, uniforms }: { ref: Ref<LiveCamer
       isActive
       zoom={zoom}
       outputs={[photoOutput]}
+      // The photo is saved upright for how the phone is held, though the screen itself stays in portrait.
+      orientationSource="device"
       pixelFormat="yuv"
       enablePreviewSizedOutputBuffers
       onFrame={onFrame}

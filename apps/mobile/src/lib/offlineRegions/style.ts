@@ -39,6 +39,34 @@ export function viewportInRegions(viewport: Viewport, installed: Installed[]): b
   return installed.some((r) => bboxesOverlap(bounds, r.bbox));
 }
 
+/** Each style property that sets how big something is drawn; scaling these makes the map itself bigger (the map's own zoom is untouched). */
+const SIZE_PROPS = { layout: ['text-size', 'icon-size'], paint: ['line-width'] } as const;
+
+/** One size value times `k`. Zoom stops are scaled at their outputs: MapLibre only lets "zoom" sit at the top of an interpolate, so `['*', k, interpolate]` would be rejected. */
+function scaleSize(v: unknown, k: number): unknown {
+  if (typeof v === 'number') return +(v * k).toFixed(3);
+  if (Array.isArray(v) && v[0] === 'interpolate' && JSON.stringify(v[2]) === '["zoom"]') return v.map((x, i) => (i >= 4 && i % 2 === 0 ? scaleSize(x, k) : x));
+  if (JSON.stringify(v).includes('"zoom"')) return v; // an expression we cannot scale safely stays as it was
+  return ['*', k, v];
+}
+
+/**
+ * The style with every label, icon and line drawn `k` times bigger. OpenFreeMap's Liberty is sized for a desktop screen, so on a phone its streets and
+ * names read small beside Google Maps; this is the same map, not a closer zoom (which would show less of it).
+ */
+export function scaleStyle(base: StyleJson, k: number): StyleJson {
+  const layers = base.layers.map((layer) => {
+    let out = layer;
+    for (const section of ['layout', 'paint'] as const) {
+      const props = layer[section] as Record<string, unknown> | undefined;
+      if (!props) continue;
+      for (const name of SIZE_PROPS[section]) if (name in props) out = { ...out, [section]: { ...(out[section] as object), [name]: scaleSize(props[name], k) } };
+    }
+    return out;
+  });
+  return { ...base, layers };
+}
+
 const stripFile = (p: string) => p.replace(/^file:\/\//, '');
 
 /**

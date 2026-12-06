@@ -29,7 +29,7 @@ import { useLatest } from '@/lib/useLatest';
  * Android draws edge to edge and does not resize the window for the keyboard, so there the height comes from keyboardDidShow and keyboardDidHide.
  *
  * The handle and title are a drag area: the sheet follows the finger down, and letting go past a short distance or with a flick closes it;
- * otherwise it springs back. Pulled up it gives a little, like a rubber band. The close button and a tap on the backdrop still work.
+ * otherwise it springs back. Pulled up it gives a little, like a rubber band, with its paper running on below so no gap opens. The close button and a tap on the backdrop still work.
  *
  * However it is closed (the backdrop, the button, a drag, or the screen turning `open` off) it slides down and fades before it is removed.
  * A sheet opened while another is open stacks on it: the one below steps back (smaller, a little higher, dimmed) with its rounded top
@@ -109,6 +109,8 @@ export function Sheet({ open, title, onClose, children, footer, scrollEnabled = 
         <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: scrim.sheet }} />
       </Animated.View>
       <Animated.View style={{ transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [sheet.slide, 0] }) }, { translateY: drag }, { translateY: step.interpolate({ inputRange: [0, 1, 2], outputRange: [...sheet.recedeLift].map((n) => -n) }) }, { scale: step.interpolate({ inputRange: [0, 1, 2], outputRange: [...sheet.recedeScale] }) }], transformOrigin: 'bottom', opacity: t, backgroundColor: c.paper, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, maxHeight: `${cap}%`, width: '100%', maxWidth: layout.wideMax, paddingBottom: keyboard ? keyboardLift(Platform.OS, keyboard, insets.bottom) + space[4] : insets.bottom + space[4] }}>
+        {/* The sheet's paper runs on below its bottom edge: pulled up (the rubber band), it would otherwise lift off and show the screen behind. */}
+        <View pointerEvents="none" style={{ position: 'absolute', top: '100%', left: 0, right: 0, height: Dimensions.get('window').height, backgroundColor: c.paper }} />
         <View {...pan.panHandlers}>
           <View style={{ alignItems: 'center', paddingTop: space[3], paddingBottom: space[2] }}>
             <View style={{ width: sheet.handleWidth, height: sheet.handleHeight, borderRadius: radius.chip, backgroundColor: c.line }} />

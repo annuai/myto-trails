@@ -1,7 +1,7 @@
 import { TITLES, type TitleId } from './titles';
 
 /** Which Pillion pose a Moment is drawn with. The art comes later; a Moment only names the pose. */
-export type PillionPose = 'hello' | 'waiting' | 'map' | 'paw-up' | 'standing-up' | 'tired-happy' | 'campfire' | 'asleep' | 'waiting-for-a-ride' | 'time-to-rest' | 'map-reading';
+export type PillionPose = 'hello' | 'waiting' | 'map' | 'paw-up' | 'standing-up' | 'tired-happy' | 'campfire' | 'asleep' | 'waiting-for-a-ride' | 'time-to-rest' | 'map-reading' | 'ride-day' | 'club-ride' | 'milestone-odometer' | 'weather-sky' | 'pre-ride-check' | 'bike-care';
 
 /** Something worth telling the rider: a mark, a title, a standing, their year or a visit, with the Pillion pose that goes with it. */
 export type Moment = { id: string; kind: 'mark' | 'title' | 'standing' | 'year' | 'visit'; title: string; body: string; pose: PillionPose };

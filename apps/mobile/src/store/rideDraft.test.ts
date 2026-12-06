@@ -16,6 +16,11 @@ describe('ride draft', () => {
     expect(useRideDraft.getState().dest).toBeUndefined();
     expect(useRideDraft.getState().picked).toBeUndefined();
   });
+  it('forgets the Get lost choice with the place when a ride starts', () => {
+    useRideDraft.getState().setLost({ terrain: 'hills', reach: 'half', seen: ['node/1'] });
+    useRideDraft.getState().clear();
+    expect(useRideDraft.getState().lost).toBeUndefined();
+  });
   it('is not saved to the phone', () => {
     expect((useRideDraft as unknown as { persist?: unknown }).persist).toBeUndefined();
   });

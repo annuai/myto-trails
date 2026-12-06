@@ -10,6 +10,7 @@ import { useMarkToast } from '@/store/markToast';
 import { useTheme } from '@/theme/ThemeProvider';
 import { layout, motion, radius, shadow, space } from '@/theme/tokens';
 import { ARRIVE, EXIT, ScalePressable, useReducedMotion } from '@/ui/motion';
+import { useSurfaceEdge } from '@/ui/Card';
 import { Stamp } from '@/ui/Stamp';
 import { Text } from '@/ui/Text';
 import { useAnimatedValue } from '@/ui/useAnimatedValue';
@@ -21,6 +22,7 @@ import { markHost } from './MarkHost.tokens';
  */
 export function MarkHost() {
   const { c } = useTheme();
+  const edge = useSurfaceEdge();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
@@ -56,7 +58,7 @@ export function MarkHost() {
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + markHost.bottom, alignItems: 'center', paddingHorizontal: space[4] }}>
       <Animated.View style={{ width: '100%', maxWidth: layout.barMax, opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [markHost.rise, 0] }) }] }}>
         <ScalePressable accessibilityRole="button" accessibilityLabel={`New mark: ${def.title}. Open your marks.`} onPress={() => router.push('/marks')}
-          style={{ backgroundColor: c.card, borderRadius: radius.card, padding: space[4], flexDirection: 'row', alignItems: 'center', gap: space[4], ...shadow.bar }}>
+          style={{ backgroundColor: c.card, borderRadius: radius.card, padding: space[4], flexDirection: 'row', alignItems: 'center', gap: space[4], ...shadow.bar, ...edge }}>
           <View style={{ width: markHost.stamp, height: markHost.stamp, alignItems: 'center', justifyContent: 'center' }}>
             <Animated.View pointerEvents="none" style={{ position: 'absolute', width: markHost.stamp, height: markHost.stamp, borderRadius: radius.chip, borderWidth: markHost.ringWidth, borderColor: c.accent, opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [markHost.ringFrom, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1, markHost.ringTo] }) }] }} />
             <Animated.View style={{ transform: [{ scale: enter.interpolate({ inputRange: [0, 1], outputRange: [markHost.stampFrom, 1] }) }] }}><Stamp def={def} earned /></Animated.View>

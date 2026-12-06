@@ -48,6 +48,7 @@ the in-app language picker and its translations (it follows the system language)
 ## Licence
 
 GPL-3.0-only, like Dashline: see [LICENSE](LICENSE). This folder is the one part
-of the monorepo under the GPL; anyone distributing a build must offer this source.
+of the monorepo under the GPL (the rest is [AGPL-3.0](../../README.md#licence)); anyone
+distributing a build must offer this source.
 Source files keep Dashline's copyright line; files changed for Myto add their own.
 Fonts are under the SIL Open Font License and the icons under ISC (`licenses/`).

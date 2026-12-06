@@ -17,7 +17,8 @@ export function useGlidingPuck(target: Puck | undefined, ms: number, draw: (p: P
     const to = lat === undefined || lng === undefined ? undefined : { lat, lng, ...(heading === undefined ? {} : { heading }), ...(accM === undefined ? {} : { accM }) };
     const from = shown.current;
     const show = (p: Puck | undefined) => { shown.current = p; paint.current(p); };
-    if (!to || !from) { show(to); return; }
+    // No glide asked for (a replay that moves every frame): put it there at once.
+    if (!to || !from || ms <= 0) { show(to); return; }
     const began = Date.now();
     let drawn = 0, frame = 0;
     const step = () => {

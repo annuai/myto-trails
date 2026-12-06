@@ -42,6 +42,12 @@
         <data android:scheme="myto"/>
         <data android:scheme="exp+myto"/>
       </intent-filter>
+      <!-- Share to Myto Moto (expo-share-intent): Google Maps shares a place as text with a link; ShareHost reads it. -->
+      <intent-filter>
+        <action android:name="android.intent.action.SEND"/>
+        <data android:mimeType="text/*"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+      </intent-filter>
     </activity>
     <receiver android:name=".QuickActionsProvider" android:exported="true" android:label="@string/quick_actions_display_name">
       <intent-filter>

@@ -13,3 +13,9 @@ export const mapStyleUrl = (dark?: boolean): string => MAP_STYLE_URL || `${OPENF
 export const ROUTE_COLOR = fixed.route;
 /** The colour a recorded track is drawn in. */
 export const TRACK_COLOR = fixed.track;
+
+/**
+ * How much bigger than the stock style the map is drawn (labels, roads, the route lines and the rider's pointer), so it reads like Google Maps on a phone.
+ * One number so the map and the pointer grow together.
+ */
+export const MAP_SCALE = 1.3;

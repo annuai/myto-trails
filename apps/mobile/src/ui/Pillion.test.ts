@@ -6,7 +6,7 @@ import { pillion } from './Pillion.tokens';
 
 describe('Pillion poses', () => {
   it('has the eight P0 poses and the three added for visits, each registered', () => {
-    expect([...POSE_IDS].sort()).toEqual(['asleep', 'campfire', 'hello', 'map', 'map-reading', 'paw-up', 'standing-up', 'time-to-rest', 'tired-happy', 'waiting', 'waiting-for-a-ride']);
+    expect([...POSE_IDS].sort()).toEqual(['asleep', 'bike-care', 'campfire', 'club-ride', 'hello', 'map', 'map-reading', 'milestone-odometer', 'paw-up', 'pre-ride-check', 'ride-day', 'standing-up', 'time-to-rest', 'tired-happy', 'waiting', 'waiting-for-a-ride', 'weather-sky']);
     expect(Object.keys(POSES).sort()).toEqual([...POSE_IDS].sort());
   });
   it('never labels a rider a beginner', () => {

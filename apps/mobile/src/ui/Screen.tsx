@@ -1,17 +1,19 @@
 // The screen wrapper: scrolling, the safe areas and the tab bar's room.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Platform, useWindowDimensions, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fadeTarget, isTap, touchPoint } from '@/lib/tabFade';
 import { useTheme } from '@/theme/ThemeProvider';
-import { size, space, layout } from '@/theme/tokens';
+import { size, space, layout, motion } from '@/theme/tokens';
+import { screen } from './Screen.tokens';
 import { FloatingHeader, HEADER_HEIGHT } from './FloatingHeader';
 import { PullBike } from './PullBike';
 import { PullQuote } from './PullQuote';
 import { pullQuote } from './PullQuote.tokens';
+import { ContourLines } from './ContourLines';
 import { EASE, Reveal } from './motion';
 import { tabBarFade } from './tabBarFade';
 import { CONTENT_MAX, useLayout } from './useLayout';
@@ -25,6 +27,18 @@ export const TAB_BAR_HEIGHT_LANDSCAPE = 84;
 export { CONTENT_MAX };
 
 type Props = { children: ReactNode; overlay?: ReactNode; tabs?: boolean; scroll?: boolean; /** Off while something on the page is being dragged, so the drag does not scroll it. */ scrollEnabled?: boolean; footer?: ReactNode; /** Fixed logo and notifications bar that floats as a pill once the page scrolls. */ brand?: boolean; /** Pulling the page down a long way, past the quote, sends a bike across the top of the first card (on Android, read from the finger's travel). */ bike?: boolean; /** The floating tab bar fades away near the end of the page and returns on scrolling up or a tap. */ fadeTabs?: boolean; /** Called when the page is scrolled to within a screen of its end, or is shorter than two screens: the cue to load more of a long list. It may be called again before the list has grown, so the caller must ignore it while it is already loading. */ onNearEnd?: () => void; /** A full-width picture fixed to the bottom edge of the screen. It stays put while the page scrolls; at the very end the content slides up and uncovers it. */ endCap?: ReactNode };
+
+/**
+ * The top-level blocks of a page with a key for each, looking through fragments (a page often wraps its sections in one). The keys come
+ * from each block's place in the page as written (React counts a block that is not shown), so a banner appearing above a section does not
+ * remount the section and lose what was typed in it.
+ */
+function blocks(kids: ReactNode, path = ''): { key: string; node: ReactNode }[] {
+  return Children.toArray(kids).flatMap((k) => {
+    const key = `${path}${isValidElement(k) ? String(k.key) : ''}`;
+    return isValidElement<{ children?: ReactNode }>(k) && k.type === Fragment ? blocks(k.props.children, key + '/') : [{ key, node: k }];
+  });
+}
 
 /** Page frame: safe-area top, 20 px side margins, scrolls, leaves room for the tab bar. */
 export function Screen({ children, overlay, tabs = false, scroll = true, scrollEnabled = true, footer, brand = false, bike = false, fadeTabs = false, endCap, onNearEnd }: Props) {
@@ -47,14 +61,18 @@ export function Screen({ children, overlay, tabs = false, scroll = true, scrollE
   };
   // Screens stay mounted behind the tabs, so the bar must come back when this one is left.
   useFocusEffect(useCallback(() => () => { if (fadeTabs) setBar(1, false); }, [fadeTabs])); // eslint-disable-line react-hooks/exhaustive-deps
-  const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const { landscape } = useLayout();
   // Keep clear of the notch and rounded corners when the phone is turned.
   const padL = Math.max(size.screenX, insets.left + 12), padR = Math.max(size.screenX, insets.right + 12);
   const bottom = (tabs ? (landscape ? TAB_BAR_HEIGHT_LANDSCAPE : TAB_BAR_HEIGHT) + 24 : insets.bottom + 24) + (footer ? footerHeight : 0);
-  const frame = (kids: ReactNode, fill = false) => <Reveal style={{ width: '100%', maxWidth: CONTENT_MAX, alignSelf: 'center', flex: fill ? 1 : undefined }}>{kids}</Reveal>;
+  const { c, theme } = useTheme();
+  // Themes with `stagger` bring a scrolling page in block by block (each top-level child a step after the one above); the rest arrive as one.
+  const staggered = (kids: ReactNode) => theme.motion.stagger ? blocks(kids).map((b, i) => <Reveal key={b.key} delay={i * motion.stagger.step}>{b.node}</Reveal>) : kids;
+  const frame = (kids: ReactNode, fill = false) => fill || !theme.motion.stagger
+    ? <Reveal style={{ width: '100%', maxWidth: CONTENT_MAX, alignSelf: 'center', flex: fill ? 1 : undefined }}>{kids}</Reveal>
+    : <View style={{ width: '100%', maxWidth: CONTENT_MAX, alignSelf: 'center' }}>{staggered(kids)}</View>;
   const top = insets.top + 8 + (brand ? HEADER_HEIGHT + 8 : 0);
   /**
    * Android cannot stretch a page past its top, and its pull-to-refresh would take the whole drag. So on a tab page the page rests `zone` points down
@@ -114,6 +132,8 @@ export function Screen({ children, overlay, tabs = false, scroll = true, scrollE
   );
   return (
     <LinearGradient colors={c.gradient as unknown as [string, string, string]} locations={[0, 0.45, 1]} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ flex: 1, backgroundColor: c.paper }}>
+      {/* The theme's contour lines over the top of the page, drifting slower than the page as it scrolls. */}
+      {theme.recipes.page.contour ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: screen.contourHeight }}><ContourLines seed={screen.contourSeed} drift={scrollY.interpolate({ inputRange: [0, screen.contourHeight], outputRange: [0, -screen.contourHeight], extrapolate: 'clamp' })} /></View> : null}
       {tabs && scroll ? <PullQuote scrollY={pulled} top={top - 8} fingerDown={zone ? fingerDown : undefined} /> : null}
       {endCap ? (
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: uncovered, overflow: 'hidden' }}>

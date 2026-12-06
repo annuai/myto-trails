@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { dark, fixed, light, type Palette } from './tokens';
+import { dark, fixed, type Palette } from './tokens';
+import { themes } from './themes';
 
 /** WCAG 2.2 relative luminance and contrast ratio of two `#rrggbb` colours. */
 const channel = (v: number) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
@@ -10,11 +11,12 @@ const TEXT = 4.5; // normal text
 const UI = 3; // component boundaries, icons, state indicators
 const INK = 7; // text on the ink fill: held to a higher bar so the glow can never weaken it
 
-const themes: [string, Palette][] = [['light', light], ['dark', dark]];
+// Every theme in both modes is held to the same bars: a new theme cannot ship with a colour that fails one.
+const palettes: [string, Palette][] = themes.flatMap((t) => [[`${t.id} light`, t.palettes.light], [`${t.id} dark`, t.palettes.dark]] as [string, Palette][]);
 const words = ['ink', 'muted', 'accent', 'good', 'caution', 'stop', 'unknown'] as const;
 const surfaces = ['paper', 'card', 'raised', 'field', 'accentSubtle', 'bar'] as const;
 
-describe.each(themes)('contrast, %s theme', (_name, p) => {
+describe.each(palettes)('contrast, %s', (_name, p) => {
   it.each(words.flatMap((w) => surfaces.map((s) => [w, s] as const)))('%s text on %s is at least 4.5:1', (w, s) => {
     expect(ratio(p[w], p[s])).toBeGreaterThanOrEqual(TEXT);
   });
@@ -31,8 +33,34 @@ describe.each(themes)('contrast, %s theme', (_name, p) => {
     for (const stop of p.inkFill.colors) for (const s of ['paper', 'card', 'raised'] as const) expect(ratio(stop, p[s]), `${stop} on ${s}`).toBeGreaterThanOrEqual(UI);
   });
 
-  it('accentInk on the accent fill is at least 4.5:1', () => {
+  it('accentInk on the accent and on every stop of the accent fill is at least 4.5:1', () => {
     expect(ratio(p.accentInk, p.accent)).toBeGreaterThanOrEqual(TEXT);
+    for (const stop of p.accentFill.colors) expect(ratio(p.accentInk, stop), `accentInk on ${stop}`).toBeGreaterThanOrEqual(TEXT);
+  });
+
+  it('text tones on every stop of every hero sky are at least 4.5:1', () => {
+    for (const [when, stops] of Object.entries(p.sky)) for (const stop of stops) for (const w of words) expect(ratio(p[w], stop), `${w} on ${when} ${stop}`).toBeGreaterThanOrEqual(TEXT);
+  });
+
+  it('ink and tintMuted on every stop of every action card tint are at least 4.5:1', () => {
+    for (const [k, f] of Object.entries(p.tintFill)) for (const stop of f.colors) for (const w of ['ink', 'tintMuted'] as const) expect(ratio(p[w], stop), `${w} on ${k} ${stop}`).toBeGreaterThanOrEqual(TEXT);
+  });
+
+  it('the live ride controls and the cards over its map: ink 7:1 on every control stop, every text tone 4.5:1 on every card stop', () => {
+    for (const stop of p.controlFill.colors) expect(ratio(p.ink, stop), `ink on control ${stop}`).toBeGreaterThanOrEqual(INK);
+    for (const stop of p.hudFill.colors) for (const w of words) expect(ratio(p[w], stop), `${w} on hud ${stop}`).toBeGreaterThanOrEqual(TEXT);
+  });
+
+  it('the white arrow on every stop of the Record fill is at least 3:1', () => {
+    for (const stop of p.recordFill.colors) expect(ratio(fixed.white, stop), `white on ${stop}`).toBeGreaterThanOrEqual(UI);
+  });
+
+  it('text on the always-dark surface (nightFill): ink 7:1, the rest 4.5:1, judged with the matching dark palette', () => {
+    const night = themes.find((t) => t.palettes.light === p || t.palettes.dark === p)!.palettes.dark;
+    for (const stop of p.nightFill.colors) {
+      expect(ratio(night.ink, stop), `ink on ${stop}`).toBeGreaterThanOrEqual(INK);
+      for (const w of ['muted', 'accent', 'caution', 'stop'] as const) expect(ratio(night[w], stop), `${w} on ${stop}`).toBeGreaterThanOrEqual(TEXT);
+    }
   });
 
   it('tab bar labels: selected ink, unselected tabLabel (7:1 on the bar, 4.5:1 on the selected pill)', () => {
@@ -71,10 +99,10 @@ describe('surfaces that are dark in both themes (ride bar, action banner, share 
     }
   });
   it('white labels on the record and stop fills are at least 4.5:1', () => {
-    expect(ratio(fixed.white, light.record)).toBeGreaterThanOrEqual(TEXT);
+    for (const t of themes) expect(ratio(fixed.white, t.palettes.light.record)).toBeGreaterThanOrEqual(TEXT);
     expect(ratio(fixed.white, fixed.stopFill)).toBeGreaterThanOrEqual(TEXT);
   });
   it('the banner icon chip (caution on raised) is at least 3:1', () => {
-    expect(ratio(dark.caution, dark.raised)).toBeGreaterThanOrEqual(UI);
+    for (const t of themes) expect(ratio(t.palettes.dark.caution, t.palettes.dark.raised)).toBeGreaterThanOrEqual(UI);
   });
 });

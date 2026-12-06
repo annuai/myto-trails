@@ -23,6 +23,12 @@ export const media = { riderGrid: 380, avatarSm: 44, avatarMd: 52, avatarLg: 64,
  * `chip` is a chip's height; `row` and `rowTall` are list rows; `dot` is the small unread marker on a bell; `rule` is a border line.
  */
 export const size = { target: 48, compact: 44, chip: 32, button: 56, bigButton: 72, textArea: 112, row: 64, rowTall: 72, ride: 88, screenX: 20, rule: 2, outline: 1.5, dot: 10, header: 56, riderDot: 18, riderLabel: 120, pin: 40, clusterList: 220 } as const;
+/**
+ * Touch areas for gloved fingers: how far past a control's edge a touch still counts (`reach`), and how far a finger may drift off it after landing and
+ * still have its press count on lift (`keep`). Neither changes how a control looks. Spread `glove` into a Pressable; ScalePressable already does.
+ */
+export const touch = { reach: 14, keep: 56 } as const;
+export const glove = { hitSlop: { top: touch.reach, bottom: touch.reach, left: touch.reach, right: touch.reach }, pressRetentionOffset: { top: touch.keep, bottom: touch.keep, left: touch.keep, right: touch.keep } } as const;
 /** `columnMin` is the narrowest a page column goes before the two stack (`ui/Columns`). Widest a floating bar or a bottom sheet gets, on a big screen or sideways (`wideMax`). `frame` is the width of the phone-shaped frame the web test build draws, upright and sideways. */
 export const layout = { columnMin: 280, barMax: 520, wideMax: 560, frame: 430, frameLandscape: 932 } as const;
 /** Translucent colours that sit over other things: behind a sheet, over a hold button as it fills, the empty part of a progress bar, and a header that is not yet a pill. */
@@ -31,7 +37,6 @@ export const scrim = { edge: 'rgba(0,0,0,0.7)', edgeClear: 'rgba(0,0,0,0)', shee
 export const shadow = {
   bar: { shadowColor: fixed.shadow, shadowOpacity: 0.1, shadowRadius: 24, shadowOffset: { width: 0, height: space[1] }, elevation: 8 },
   ride: { shadowColor: fixed.shadow, shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: space[1] } },
-  header: { shadowColor: fixed.shadow, shadowRadius: 24, shadowOffset: { width: 0, height: space[1] } },
   record: { shadowColor: fixed.shadow, shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: space[1] - 1 } },
   /** A card that sits above the list it belongs to, such as the Add a stop card. */
   lift: { shadowColor: fixed.shadow, shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: space[1] }, elevation: 4 },
@@ -53,6 +58,8 @@ export const motion = {
   traceDelay: 700,
   /** The one spring: an odometer or a needle, a physical thing with a little overshoot (about 4 percent). */
   settle: { damping: 14, stiffness: 180, mass: 1 },
+  /** Springier looks (theme `enterSpring`): a block arriving on the page or an indicator sliding, settling with a small give and no wobble. */
+  arrive: { damping: 18, stiffness: 170, mass: 1 },
   /** Skeleton rows only show after a wait, so a fast load never flashes. */
   skeletonDelay: 300,
   /** A new mark's card waits this long before it shows (so a ride's ink finishes first), then stays for `markHold`. */

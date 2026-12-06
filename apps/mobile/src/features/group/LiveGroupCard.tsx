@@ -26,6 +26,7 @@ export function LiveGroupCard({ onOpen }: { onOpen: () => void }) {
   return (
     <View style={{ gap: space[3] }}>
     <ScalePressable scaleTo={0.98} accessibilityRole="button" accessibilityLabel={`Group ride ${group.name}, code ${group.code}, ${riders.length} riders. Open it.`} onPress={onOpen}>
+      {/* The plain sage, not the action cards' gradient: this card carries muted and status text, which the gradient's deep end would drown. */}
       <Card style={{ gap: space[3], ...(everyone ? { backgroundColor: c.cardTint.sage } : null) }}>
         {everyone ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>

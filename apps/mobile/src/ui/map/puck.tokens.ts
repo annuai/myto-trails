@@ -1,7 +1,8 @@
 import { fixed } from '@/theme/tokens';
+import { MAP_SCALE } from './style';
 
 /** The accuracy halo: its smallest radius in pixels (it must show round the pointer's white disc), and the closest zoom it is sized for. */
-export const puck = { haloMinR: 24, haloMaxZoom: 22 } as const;
+export const puck = { haloMinR: 24 * MAP_SCALE, haloMaxZoom: 22 } as const;
 /** The halo's radius at every zoom: the accuracy on the ground, doubling with each level. Zoom may only feed the outer expression, so the smallest size is applied at each stop. */
 const haloRadius = ['interpolate', ['exponential', 2], ['zoom'], ...Array.from({ length: puck.haloMaxZoom + 1 }, (_, z) => [z, ['max', puck.haloMinR, ['*', ['get', 'r0'], 2 ** z]]]).flat()];
 
@@ -19,8 +20,8 @@ const facing = ['has', 'heading'], still = ['!', ['has', 'heading']];
 
 export const puckLayers = [
   { id: 'puck-halo', type: 'circle', filter: ['has', 'r0'], paint: { ...flat, 'circle-radius': haloRadius, 'circle-color': fixed.puck, 'circle-opacity': 0.16, 'circle-stroke-color': fixed.puck, 'circle-stroke-width': 1, 'circle-stroke-opacity': 0.45 } },
-  { id: 'puck-disc', type: 'circle', filter: facing, paint: { ...flat, 'circle-radius': 17, 'circle-color': fixed.white, 'circle-stroke-color': fixed.ink, 'circle-stroke-width': 1, 'circle-stroke-opacity': 0.2 } },
-  { id: 'puck-dot', type: 'circle', filter: still, paint: { ...flat, 'circle-radius': 10, 'circle-color': fixed.puck, 'circle-stroke-color': fixed.white, 'circle-stroke-width': 3 } },
+  { id: 'puck-disc', type: 'circle', filter: facing, paint: { ...flat, 'circle-radius': 17 * MAP_SCALE, 'circle-color': fixed.white, 'circle-stroke-color': fixed.ink, 'circle-stroke-width': 1, 'circle-stroke-opacity': 0.2 } },
+  { id: 'puck-dot', type: 'circle', filter: still, paint: { ...flat, 'circle-radius': 10 * MAP_SCALE, 'circle-color': fixed.puck, 'circle-stroke-color': fixed.white, 'circle-stroke-width': 3 * MAP_SCALE } },
   // Turned against the map, not the screen, so it faces the right way however the map is turned, with nothing to read back from the map.
-  { id: 'puck-arrow', type: 'symbol', filter: facing, layout: { 'icon-image': PUCK_ARROW, 'icon-rotate': ['get', 'heading'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
+  { id: 'puck-arrow', type: 'symbol', filter: facing, layout: { 'icon-image': PUCK_ARROW, 'icon-size': MAP_SCALE, 'icon-rotate': ['get', 'heading'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
 ] as const;

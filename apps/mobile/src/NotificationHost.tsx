@@ -16,6 +16,7 @@ import { useNudges } from '@/store/nudges';
 import { usePillion } from '@/store/pillion';
 import { syncAlarms } from '@/alarmWorld';
 import { useAlarms } from '@/store/alarms';
+import { arrivalVisit } from '@/lib/story/arrival';
 
 const syncer = createSyncer({
   now: Date.now,
@@ -73,7 +74,10 @@ export function NotificationHost() {
     if (!tap || !ready) return;
     // A tap on a ride nudge counts as opening it, which the plan learns from.
     if (tap.id.startsWith('nudge:')) useNudges.getState().markTapped(tap.id, Date.now());
-    router.push(tap.route as never);
+    // A tap lands on Pillion with a line for that context, and his button goes where the notification pointed. Never mid-ride: Pillion stays off ride screens.
+    const arrival = useRecorder.getState().status === 'idle' ? arrivalVisit(tap) : undefined;
+    if (arrival) usePillion.getState().show(arrival, `tap:${tap.key}`, Date.now());
+    else router.push(tap.route as never);
   }, [tap?.key, ready]); // eslint-disable-line react-hooks/exhaustive-deps -- once per tap (its key), not on every new tap object
   return null;
 }
