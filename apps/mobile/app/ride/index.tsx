@@ -19,6 +19,7 @@ import { rideTitle } from '@/lib/rideTitle';
 import { asText, distanceKm, durationParts } from '@/lib/units';
 import { chooseDayRoute, rideLoneTrail, startTodaysRide, startTrip } from '@/features/trip/startTrip';
 import { RouteSheet } from '@/features/ride/RouteSheet';
+import { SendToPhoneButton } from '@/features/handoff/SendToPhoneButton';
 import { GetLostSheet } from '@/features/ride/GetLostSheet';
 import { terrainLabel, useGetLost } from '@/features/ride/useGetLost';
 import { RANDOM_WARNING } from '@/lib/getLost/terrains';
@@ -316,6 +317,7 @@ export default function RideReady() {
               <Text variant="label" tone="muted">{toDest ? `${asText(distanceKm(toDest.totalM / 1000))} · about ${asText(durationParts(Math.max(1, toDest.etaMin) * 60))}` : toDestFailed ? 'The road service could not be reached. You will still be guided once you are riding.' : here ? 'Finding the road…' : 'Finding your location…'}</Text>
             </View>
           ) : null}
+          {showDest && mapDest && !groupMode ? <View style={{ marginTop: space[3] }}><SendToPhoneButton place={mapDest} kind={lost ? 'lost' : 'destination'} /></View> : null}
         </View>
       ) : null}
       <Text variant="caption" tone="muted" style={{ marginTop: space[2] }}>

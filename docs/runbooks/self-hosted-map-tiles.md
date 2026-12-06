@@ -4,6 +4,8 @@ Status: **superseded by downloadable regions** (state by state), not a Worker. O
 The app reads the manifest from `EXPO_PUBLIC_REGIONS_BASE_URL` in `apps/mobile/.env` (must be `<R2_PUBLIC_BASE_URL>/public`, e.g. `https://media.example.com/public`, because the media host maps the bucket root; no `.env.example` exists for mobile). While the map's centre is inside an installed region it uses the local style (`src/lib/offlineRegions/`); outside, or online, OpenFreeMap (`src/ui/map/style.ts`).
 The Worker plan below is only a fallback if OpenFreeMap becomes unavailable: set `EXPO_PUBLIC_MAP_STYLE_URL` to the style it describes.
 
+**Map size.** Unless `EXPO_PUBLIC_MAP_STYLE_URL` is set, the phone draws the bundled Liberty style (`assets/offline-map`) scaled by `MAP_SCALE` (`ui/map/style.ts`: labels, roads, route lines, pointer), because stock Liberty reads small on a phone. A custom style is used as given. The website map is not scaled.
+
 Worker plan, not run: Nothing here has been deployed or tested; steps marked *(unverified)* are from the tools' documentation and need checking on the first real try.
 
 ## Why

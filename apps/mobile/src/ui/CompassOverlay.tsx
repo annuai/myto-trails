@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { headingDegrees, headingLetters, headingWord } from '@/lib/compass';
-import { inkSolid, space } from '@/theme/tokens';
+import { inkSolid, space, glove } from '@/theme/tokens';
 import { Compass } from './Compass';
 import { compass as k } from './Compass.tokens';
 import { Text } from './Text';
@@ -26,9 +26,9 @@ export function CompassOverlay({ open, heading, onClose }: { open: boolean; head
   const known = heading !== undefined;
   return (
     <View style={StyleSheet.absoluteFill}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close compass" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: inkSolid }]} />
+      <Pressable {...glove} accessibilityRole="button" accessibilityLabel="Close compass" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: inkSolid }]} />
       <View pointerEvents="box-none" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', flexDirection: landscape ? 'row' : 'column', gap: space[8], paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }}>
-        <Pressable accessible accessibilityRole="image" accessibilityLabel={known ? `Compass. You are heading ${headingWord(heading)}, ${headingDegrees(heading)} degrees.` : 'Compass. No heading yet.'} onPress={() => undefined}>
+        <Pressable {...glove} accessible accessibilityRole="image" accessibilityLabel={known ? `Compass. You are heading ${headingWord(heading)}, ${headingDegrees(heading)} degrees.` : 'Compass. No heading yet.'} onPress={() => undefined}>
           <Compass heading={heading} size={dial} rich />
         </Pressable>
         <View pointerEvents="none" style={{ alignItems: 'center', gap: space[2] }}>

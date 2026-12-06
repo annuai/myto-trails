@@ -8,7 +8,7 @@ import { shownSpeedKmh } from '@/lib/liveSpeed';
 import { AppState, Linking, Platform, Pressable, ScrollView, Share, Vibration, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Camera, Eye, EyeOff, Flag, Megaphone, Mic, Minus, Pause, PenLine, Play, Search, Square, Siren, Users } from 'lucide-react-native';
+import { Camera, Eye, EyeOff, Flag, Megaphone, Mic, Minus, Music, Pause, PenLine, Play, Search, Square, Siren, Users } from 'lucide-react-native';
 import { RideDestinationSheet } from '@/features/ride/RideDestinationSheet';
 import { useRideRotation } from '@/features/ride/useRideRotation';
 import { CheckinSheet } from '@/features/CheckinSheet';
@@ -31,6 +31,8 @@ import { rejoinTarget, routeBearing, startReroute, stepReroute } from '@/lib/rer
 import { compassWord, prepareTrail, startGuide, stepGuide, type Guide } from '@/lib/trailGuide';
 import { WAYPOINT_KINDS, WAYPOINT_LABEL } from '@/lib/waypointKinds';
 import { RiderSheet } from '@/features/group/RiderSheet';
+import { MediaCard } from '@/features/ride/MediaCard';
+import { canShowMedia, useNowPlaying } from '@/features/ride/useNowPlaying';
 import { GroupRail, ResumeGuidance, StatsStrip, TurnCard } from '@/features/ride/LiveHud';
 import { useSpeedTicks } from '@/features/ride/useSpeedTicks';
 import { useDirections } from '@/features/ride/useDirections';
@@ -45,6 +47,7 @@ import { useSmoothedRide } from '@/features/ride/useSmoothedRide';
 import { fromDirections, fromTrail, type Instruction } from '@/lib/guidance';
 import { SIM_GROUP_ID, SIM_ROUTE } from '@/lib/groupSim';
 import { useSimRide } from '@/store/simRide';
+import { sunArrival, sunArrivalText } from '@/lib/sunTimes';
 import { legsAside, useGuideTarget } from '@/store/guideTarget';
 import { useDestinationNotice } from '@/store/destinationNotice';
 import { roadToward } from '@/lib/guideRoad';
@@ -83,7 +86,7 @@ import { Text } from '@/ui/Text';
 import { TurnCover } from '@/ui/TurnCover';
 import { Icon } from '@/ui/Icon';
 import { IconButton } from '@/ui/IconButton';
-import { fixed, layout, radius, size, space } from '@/theme/tokens';
+import { fixed, layout, radius, size, space, glove } from '@/theme/tokens';
 import { InkFill } from '@/ui/InkFill';
 import { Theme, useTheme } from '@/theme/ThemeProvider';
 import { nowMs } from '@/lib/clock';
@@ -192,6 +195,7 @@ function LiveBody() {
   const [footH, setFootH] = useState(0);
   /** Only the navigation: the numbers and the group row are hidden, and the map takes their room. Everything shows by default. */
   const [quiet, setQuiet] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
   /** Sideways, how wide the column of turn card and numbers over the left of the map is. */
   const [sideW, setSideW] = useState(0);
   /** How tall the round buttons in the map's top right corner are, so the map's compass goes below them. */
@@ -281,6 +285,12 @@ function LiveBody() {
     }
     return routeLine && guide ? fromTrail(guide, start, spot, off) : undefined;
   }, [spot, roadTo?.lat, roadTo?.lng, toStart, target, rescueSpot, legRoad, legs.target?.name, directions, roadFailed, routeLine, simRoad, guide, start, off, rerouting, rejoining]); // eslint-disable-line react-hooks/exhaustive-deps -- `roadTo` is keyed on its coordinates, not on the object
+  // Only for a place the rider chose: when they would get there against that place's sunrise or sunset. Hidden unless within 10 minutes of one.
+  const arriveEtaMin = instruction?.etaMin ?? null;
+  const sun = useMemo(() => {
+    const s = target && arriveEtaMin ? sunArrival(nowMs() + arriveEtaMin * 60_000, target) : undefined;
+    return s ? sunArrivalText(s) : undefined;
+  }, [target?.lat, target?.lng, arriveEtaMin]); // eslint-disable-line react-hooks/exhaustive-deps -- `target` is read for its coordinates only
   useVoiceGuidance(instruction, r.speedKmh / 3.6);
   // On reaching the rider, or when they say they are OK, the card asks whether to carry on: one tap goes back to the ride as it was.
   const helpResolved = !!rescue && !!rescueRider && rescue.startStatus !== 'ok' && rescueRider.status === 'ok';
@@ -331,7 +341,10 @@ function LiveBody() {
     r.source === 'gps' && !fix && gpsError ? gpsError : r.paused ? 'Paused. Nothing is recorded until you resume.' : r.lastFixAt ? `Last fix ${ageSec} s ago${fix?.accuracy ? ` · GPS ±${Math.round(fix.accuracy)} m` : ''}` : 'Waiting for a GPS fix…',
     regroup && regroupKm !== null && (target || legs.target || routeLine) ? `${regroup.name ?? 'Regroup'} ${asText(distanceKm(regroupKm))}` : '',
   ].filter(Boolean).join(' · ');
-  const stats = <StatsStrip distance={distance} time={clock(r.elapsedMs(nowMs()))} speed={speed} paused={r.paused} note={fixNote} />;
+  const media = useNowPlaying(mediaOpen);
+  // The media panel takes the numbers' place in the same card, so showing it moves nothing else.
+  const statsStrip = <StatsStrip distance={distance} time={clock(r.elapsedMs(nowMs()))} speed={speed} paused={r.paused} note={fixNote} />;
+  const stats = mediaOpen && canShowMedia ? <MediaCard status={media.status} track={media.track} onCommand={media.command} onAllow={media.allow} /> : statsStrip;
   const status = (
     <View style={{ gap: space[2] }}>
       {r.error ? <Banner eyebrow="Storage" title={r.error} /> : null}
@@ -352,7 +365,7 @@ function LiveBody() {
           {WAYPOINT_KINDS.map((k) => <ChoiceChip key={k} label={WAYPOINT_LABEL[k]} onPress={() => { void r.retypeLastWaypoint(k); setDropAt(0); }} />)}
         </View>
       ) : null}
-      {checkin ? <Pressable accessibilityRole="button" onPress={() => setCheckinOpen(true)} style={{ minHeight: size.target, justifyContent: 'center' }}><Text variant="label" tone="muted">Check-in on · back by {clockLabel(new Date(checkin.expectedAt).getHours() * 60 + new Date(checkin.expectedAt).getMinutes())}</Text></Pressable> : null}
+      {checkin ? <Pressable {...glove} accessibilityRole="button" onPress={() => setCheckinOpen(true)} style={{ minHeight: size.target, justifyContent: 'center' }}><Text variant="label" tone="muted">Check-in on · back by {clockLabel(new Date(checkin.expectedAt).getHours() * 60 + new Date(checkin.expectedAt).getMinutes())}</Text></Pressable> : null}
       {foregroundOnly ? <Banner eyebrow="Heads up" title={`Recording stops if you lock the phone. Tap to allow ${ALWAYS_CHOICE} in Settings.`} onPress={() => void Linking.openSettings()} /> : null}
     </View>
   );
@@ -372,7 +385,7 @@ function LiveBody() {
   // The icon and label sit in a View over it: on web a bare icon is painted under the absolute fill layer and vanishes.
   const lit = (pressed: boolean) => (pressed ? null : <InkFill layer fill={c.controlFill} style={{ borderRadius: radius.control }} />);
   const pauseBtn = (h: number) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={r.paused ? 'Resume ride' : 'Pause ride'} onPress={() => { (r.paused ? buzz.resume : buzz.pause)(); void (r.paused ? r.resume() : r.pause()); }} style={({ pressed }) => ({ flex: 1, minHeight: h, borderRadius: radius.control, overflow: 'hidden', backgroundColor: r.paused ? c.accent : pressed ? fixed.darkPressed : c.raised, alignItems: 'center', justifyContent: 'center', gap: space[2] })}>
+    <Pressable {...glove} accessibilityRole="button" accessibilityLabel={r.paused ? 'Resume ride' : 'Pause ride'} onPress={() => { (r.paused ? buzz.resume : buzz.pause)(); void (r.paused ? r.resume() : r.pause()); }} style={({ pressed }) => ({ flex: 1, minHeight: h, borderRadius: radius.control, overflow: 'hidden', backgroundColor: r.paused ? c.accent : pressed ? fixed.darkPressed : c.raised, alignItems: 'center', justifyContent: 'center', gap: space[2] })}>
       {({ pressed }) => (<>
         {r.paused ? null : lit(pressed)}
         <View style={{ alignItems: 'center', gap: space[2] }}>
@@ -383,7 +396,7 @@ function LiveBody() {
     </Pressable>
   );
   const waypointBtn = (h: number) => (
-    <Pressable accessibilityRole="button" accessibilityLabel="Drop a waypoint" onPress={() => { buzz.waypoint(); void useRecorder.getState().addWaypoint().then(() => setDropAt(Date.now())); }} style={({ pressed }) => ({ flex: 1, minHeight: h, borderRadius: radius.control, overflow: 'hidden', backgroundColor: pressed ? fixed.darkPressed : c.raised, alignItems: 'center', justifyContent: 'center', gap: space[2] })}>
+    <Pressable {...glove} accessibilityRole="button" accessibilityLabel="Drop a waypoint" onPress={() => { buzz.waypoint(); void useRecorder.getState().addWaypoint().then(() => setDropAt(Date.now())); }} style={({ pressed }) => ({ flex: 1, minHeight: h, borderRadius: radius.control, overflow: 'hidden', backgroundColor: pressed ? fixed.darkPressed : c.raised, alignItems: 'center', justifyContent: 'center', gap: space[2] })}>
       {({ pressed }) => (<>{lit(pressed)}<View style={{ alignItems: 'center', gap: space[2] }}><Icon icon={Flag} size={h > 70 ? 26 : 22} /><Text variant="labelMedium">Waypoint{waypoints.length ? ` · ${waypoints.length}` : ''}</Text></View></>)}
     </Pressable>
   );
@@ -393,7 +406,7 @@ function LiveBody() {
   );
 
   const smallBtn = (label: string, icon: typeof Users, onPress: () => void, h: number) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ flex: 1, minHeight: h, borderRadius: radius.control, overflow: 'hidden', backgroundColor: pressed ? fixed.darkPressed : c.raised, flexDirection: 'row', gap: space[3], alignItems: 'center', justifyContent: 'center' })}>
+    <Pressable {...glove} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ flex: 1, minHeight: h, borderRadius: radius.control, overflow: 'hidden', backgroundColor: pressed ? fixed.darkPressed : c.raised, flexDirection: 'row', gap: space[3], alignItems: 'center', justifyContent: 'center' })}>
       {({ pressed }) => (<>{lit(pressed)}<View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}><Icon icon={icon} size={22} /><Text variant="bodyMedium">{label}</Text></View></>)}
     </Pressable>
   );
@@ -409,6 +422,7 @@ function LiveBody() {
     <View onLayout={(e) => setCornerH(Math.round(e.nativeEvent.layout.height))} style={{ position: 'absolute', top: space[3], right: space[3], gap: space[2] }}>
       <IconButton size={size.compact} icon={quiet ? Eye : EyeOff} label={quiet ? 'Show ride and group details' : 'Hide ride and group details'} onPress={() => setQuiet(!quiet)} />
       <IconButton size={size.compact} icon={Search} label="Set or change destination" onPress={() => setDestOpen(true)} />
+      {canShowMedia ? <IconButton size={size.compact} icon={Music} selected={mediaOpen} label={mediaOpen ? 'Hide media controls' : 'Show media controls'} onPress={() => setMediaOpen(!mediaOpen)} /> : null}
     </View>
   );
   const holdStop = (h: number) => <HoldButton label="Hold to stop" icon={Square} color={fixed.stopFill} fill={c.recordFill} minHeight={h} onComplete={stop} />;
@@ -452,7 +466,7 @@ function LiveBody() {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: size.target }}>
         <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View accessible accessibilityLabel={r.paused ? 'Paused' : 'Recording'} style={{ width: size.dot, height: size.dot, borderRadius: radius.chip, backgroundColor: r.paused ? c.muted : c.stop }} />
-          <Pressable accessibilityRole="button" accessibilityLabel={compassHeading === undefined ? 'Compass, no heading yet. Open full screen' : `Compass, heading ${headingWord(compassHeading)}, ${headingDegrees(compassHeading)} degrees. Open full screen`} hitSlop={space[2]} onPress={() => setCompassOpen(true)}>
+          <Pressable {...glove} accessibilityRole="button" accessibilityLabel={compassHeading === undefined ? 'Compass, no heading yet. Open full screen' : `Compass, heading ${headingWord(compassHeading)}, ${headingDegrees(compassHeading)} degrees. Open full screen`} hitSlop={space[2]} onPress={() => setCompassOpen(true)}>
             <Compass heading={compassHeading} size={compass.mini} />
           </Pressable>
           {/* Upright there is no room for a word beside the buttons: the dot says recording (red) or paused (grey), and Pause turns into Resume. */}
@@ -461,10 +475,10 @@ function LiveBody() {
           {landscape ? <Text variant="labelMedium" numberOfLines={1} style={{ flexShrink: 0 }}>{new Date(nowMs()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text> : null}
         </View>
         <View style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: space[4] }}>
-          {landscape ? <Pressable accessibilityRole="button" onPress={() => setReportOpen(true)} style={{ minHeight: size.target, justifyContent: 'center' }}><Text variant="labelMedium" tone="accent">Report</Text></Pressable> : null}
-          {landscape ? <Pressable accessibilityRole="button" onPress={() => setGroupOpen(true)} style={{ minHeight: size.target, justifyContent: 'center' }}><Text variant="labelMedium" tone="accent">Group</Text></Pressable> : null}
-          <Pressable accessibilityRole="button" onPress={() => setDocsOpen(true)} style={{ minHeight: size.target, justifyContent: 'center' }}><Text variant="labelMedium" tone="accent">Documents</Text></Pressable>
-          <Pressable accessibilityRole="button" onPress={() => setJournalOpen(true)} style={{ minHeight: size.target, justifyContent: 'center' }}><Text variant="labelMedium" tone="accent">Journal</Text></Pressable>
+          {landscape ? <Pressable {...glove} accessibilityRole="button" onPress={() => setReportOpen(true)} style={{ minHeight: size.target, justifyContent: 'center' }}><Text variant="labelMedium" tone="accent">Report</Text></Pressable> : null}
+          {landscape ? <Pressable {...glove} accessibilityRole="button" onPress={() => setGroupOpen(true)} style={{ minHeight: size.target, justifyContent: 'center' }}><Text variant="labelMedium" tone="accent">Group</Text></Pressable> : null}
+          <Pressable {...glove} accessibilityRole="button" onPress={() => setDocsOpen(true)} style={{ minHeight: size.target, justifyContent: 'center' }}><Text variant="labelMedium" tone="accent">Documents</Text></Pressable>
+          <Pressable {...glove} accessibilityRole="button" onPress={() => setJournalOpen(true)} style={{ minHeight: size.target, justifyContent: 'center' }}><Text variant="labelMedium" tone="accent">Journal</Text></Pressable>
           <IconButton plain tone="accent" size={size.target} icon={Minus} label="Minimise" onPress={() => router.replace('/')} />
         </View>
       </View>
@@ -478,7 +492,7 @@ function LiveBody() {
               <View pointerEvents="box-none" onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w > 0) setSideW(w); }} style={{ position: 'absolute', top: space[3], bottom: space[3], left: space[3], width: '46%', maxWidth: layout.barMax }}>
                 {/* The column scrolls when its notices (lost signal, a lead question) make it taller than the screen, so the numbers are never pushed out of sight. It still spreads to the full height when it fits, and the map is still touched through its empty space. */}
                 <ScrollView pointerEvents="box-none" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'space-between', gap: space[2] }}>
-                  <View pointerEvents="box-none" style={{ gap: space[2] }}>{picking ? null : legCard}{picking ? null : instruction ? <TurnCard instruction={instruction} compact onStop={onStop} stopLabel={stopLabel} prompt={shownPrompt} /> : null}{picking ? null : resume}{picking ? null : leadCards}{picking ? null : status}</View>
+                  <View pointerEvents="box-none" style={{ gap: space[2] }}>{picking ? null : legCard}{picking ? null : instruction ? <TurnCard instruction={instruction} sun={sun} compact onStop={onStop} stopLabel={stopLabel} prompt={shownPrompt} /> : null}{picking ? null : resume}{picking ? null : leadCards}{picking ? null : status}</View>
                   {quiet ? null : <View pointerEvents="box-none" style={{ gap: space[2] }}>{groupRail}{stats}</View>}
                 </ScrollView>
               </View>
@@ -486,7 +500,7 @@ function LiveBody() {
             <>
               <View pointerEvents="box-none" onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (h > 0) setHudH(h); }} style={{ position: 'absolute', top: space[3], left: space[3], right: space[3] + size.compact + space[2], gap: space[2] }}>
                 {picking ? null : legCard}
-                {picking ? null : instruction ? <TurnCard instruction={instruction} onStop={onStop} stopLabel={stopLabel} prompt={shownPrompt} /> : null}
+                {picking ? null : instruction ? <TurnCard instruction={instruction} sun={sun} onStop={onStop} stopLabel={stopLabel} prompt={shownPrompt} /> : null}
                 {picking ? null : resume}
                 {picking ? null : leadCards}
                 {picking ? null : status}

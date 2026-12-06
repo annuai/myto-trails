@@ -8,7 +8,7 @@ import { ROLE_LABEL } from '@/lib/eventCore';
 import { RAIL_MAX, railOrder, STATUS_LABEL, type RiderTile } from '@/lib/groupCore';
 import { asText, distanceKm, durationParts, shortDistanceM, type Quantity } from '@/lib/units';
 import { useTheme } from '@/theme/ThemeProvider';
-import { fixed, inkSolid, opacity as fade2, radius, scrim, shadow, size, space } from '@/theme/tokens';
+import { fixed, inkSolid, opacity as fade2, radius, scrim, shadow, size, space, glove } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { Icon } from '@/ui/Icon';
@@ -29,7 +29,7 @@ export function ResumeGuidance({ name, onPress }: { name?: string; onPress: () =
  * The next manoeuvre, floating over the top of the map: a big arrow, the distance to it in large numbers, and what to do. A thin line
  * under it says how far there is to go. Off the line the card is outlined and says a new way is being found.
  */
-export function TurnCard({ instruction, compact, onStop, stopLabel = 'Stop guiding', prompt }: { instruction: Instruction; /** Sideways on a handlebar mount, where height is short. */ compact?: boolean; /** Given when the rider asked to be guided to a place: shows a way to stop. */ onStop?: () => void; stopLabel?: string; /** A question under the card with one answer, such as carrying on after helping a rider. */ prompt?: { text: string; action: string; onAction: () => void } }) {
+export function TurnCard({ instruction, compact, onStop, stopLabel = 'Stop guiding', prompt, sun }: { instruction: Instruction; /** How the arrival sits against sunrise or sunset at the destination; given only when it is near one. */ sun?: string; /** Sideways on a handlebar mount, where height is short. */ compact?: boolean; /** Given when the rider asked to be guided to a place: shows a way to stop. */ onStop?: () => void; stopLabel?: string; /** A question under the card with one answer, such as carrying on after helping a rider. */ prompt?: { text: string; action: string; onAction: () => void } }) {
   const { c } = useTheme();
   const i = instruction;
   // In whole steps (5 m, 10 m, 100 m by distance), so the digits do not flicker every second.
@@ -59,6 +59,7 @@ export function TurnCard({ instruction, compact, onStop, stopLabel = 'Stop guidi
         {onStop ? <IconButton plain size={size.compact} icon={X} label={stopLabel} onPress={onStop} /> : null}
       </Animated.View>
       {i.off ? <Text variant="label" tone="caution">Off the route. Finding a new way…</Text> : <Marquee variant="label" tone="muted">{togo}</Marquee>}
+      {sun && !i.off && !i.arrived ? <Text variant="label" tone="muted">{sun}</Text> : null}
       {prompt ? (
         <View style={{ gap: space[2] }}>
           <Text variant="bodyMedium">{prompt.text}</Text>
@@ -130,7 +131,7 @@ export function GroupRail({ tiles, onSelect, onAll, since }: { tiles: RiderTile[
           const asking = t.status !== 'ok';
           const tone = t.status === 'help' ? 'stop' : 'caution';
           return (
-            <Pressable key={t.id} accessibilityRole="button" accessibilityLabel={`${t.name}${t.role === 'leader' ? ', leader' : ''}${t.titles.map((x) => `, ${ROLE_LABEL[x]}`).join('')}, ${t.distance ?? t.seen}${asking ? `, ${STATUS_LABEL[t.status]}` : ''}. Show where they are`} onPress={() => onSelect(t)}
+            <Pressable {...glove} key={t.id} accessibilityRole="button" accessibilityLabel={`${t.name}${t.role === 'leader' ? ', leader' : ''}${t.titles.map((x) => `, ${ROLE_LABEL[x]}`).join('')}, ${t.distance ?? t.seen}${asking ? `, ${STATUS_LABEL[t.status]}` : ''}. Show where they are`} onPress={() => onSelect(t)}
               style={{ minHeight: size.target, borderRadius: radius.chip, paddingLeft: space[2], paddingRight: space[4], backgroundColor: inkSolid, flexDirection: 'row', alignItems: 'center', gap: space[2], borderWidth: size.rule, borderColor: asking ? c[tone] : inkSolid, opacity: t.stale ? fade2.stale : 1, ...shadow.ride }}>
               <View style={{ width: size.chip, height: size.chip, borderRadius: radius.chip, backgroundColor: riderColor(t.slot, c.riders), alignItems: 'center', justifyContent: 'center' }}>
                 <Text variant="labelMedium" style={{ color: inkSolid }}>{t.name.trim().charAt(0).toUpperCase()}</Text>
@@ -150,7 +151,7 @@ export function GroupRail({ tiles, onSelect, onAll, since }: { tiles: RiderTile[
           );
         })}
         {total >= 3 ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`All ${total} riders`} onPress={onAll}
+          <Pressable {...glove} accessibilityRole="button" accessibilityLabel={`All ${total} riders`} onPress={onAll}
             style={{ minHeight: size.target, borderRadius: radius.chip, paddingHorizontal: space[4], backgroundColor: inkSolid, flexDirection: 'row', alignItems: 'center', gap: space[2], ...shadow.ride }}>
             <Icon icon={Users} size={size.chip / 2 + space[1]} color={fixed.white} />
             <Text variant="labelMedium" style={{ color: fixed.white }}>{`All ${total}`}</Text>

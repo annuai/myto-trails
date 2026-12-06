@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, View } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { fixed, radius, type Tone, space, scrim, size, type InkFill as Fill } from '@/theme/tokens';
+import { fixed, radius, type Tone, space, scrim, size, type InkFill as Fill, glove } from '@/theme/tokens';
 import { InkFill } from './InkFill';
 import { Icon } from './Icon';
 import { Text } from './Text';
@@ -22,7 +22,7 @@ export function HoldButton({ label, icon, color, fill: surface, borderOnly, back
   };
   const cancel = () => { anim.current?.stop(); fill.setValue(0); setHolding(false); };
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}, press and hold`} accessibilityHint={`Hold for ${ms / 1000} seconds`} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'activate') onComplete(); }} onPressIn={start} onPressOut={cancel}
+    <Pressable {...glove} accessibilityRole="button" accessibilityLabel={`${label}, press and hold`} accessibilityHint={`Hold for ${ms / 1000} seconds`} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'activate') onComplete(); }} onPressIn={start} onPressOut={cancel}
       style={{ minHeight, borderRadius: radius.control, overflow: 'hidden', justifyContent: 'center', alignItems: 'center', gap: space[2], backgroundColor: borderOnly ? background ?? 'transparent' : color, borderWidth: borderOnly ? size.outline : 0, borderColor: color, flex: 1 }}>
       {surface && !borderOnly ? <InkFill layer fill={surface} style={{ borderRadius: radius.control }} /> : null}
       <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: scrim.hold, width: fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />

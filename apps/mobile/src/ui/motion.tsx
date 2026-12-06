@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import { motion } from '@/theme/tokens';
+import { glove, motion } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useAnimatedValue } from './useAnimatedValue';
 
@@ -56,6 +56,7 @@ export const ScalePressable = forwardRef<React.ComponentRef<typeof Pressable>, P
   return (
     <APressable
       ref={ref}
+      {...glove}
       {...rest}
       onPressIn={(e) => { setPressed(true); to(depth); onPressIn?.(e); }}
       onPressOut={(e) => { setPressed(false); to(1); onPressOut?.(e); }}

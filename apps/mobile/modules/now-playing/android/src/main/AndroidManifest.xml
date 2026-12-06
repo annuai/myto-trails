@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Empty on purpose: Android only lets an app read other apps' media sessions if it holds an enabled notification listener. The rider turns it on once in Settings. -->
+    <service
+      android:name="expo.modules.nowplaying.NowPlayingListenerService"
+      android:exported="true"
+      android:label="Myto Moto"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>
