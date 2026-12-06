@@ -32,6 +32,7 @@ import { trailmarkRoutes } from "./trailmark-routes";
 import { standingRoutes } from "./standing-routes";
 import { syncRoutes } from "./sync-routes";
 import { syncV2Routes } from "./sync-v2-routes";
+import { handoffRoutes } from "./handoff-routes";
 import { shopRoutes } from "./shop-routes";
 import { listCountries, registerInterest } from "../countries/countries";
 import { revokeToken } from "./tokens";
@@ -444,6 +445,7 @@ export const routes: RouteDef[] = [
   ...standingRoutes,
   ...syncRoutes,
   ...syncV2Routes,
+  ...handoffRoutes,
   ...eventRoutes,
   ...shopRoutes,
 ];

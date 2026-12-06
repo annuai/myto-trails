@@ -28,6 +28,7 @@ import { refreshQuotes } from '@/store/quotes';
 import { ResumeHost } from '@/ResumeHost';
 import { CrashHost } from '@/CrashHost';
 import { NavigateChoiceHost } from '@/NavigateChoiceHost';
+import { HandoffHost } from '@/HandoffHost';
 import { ShareHost } from '@/ShareHost';
 import { OsmAskHost } from '@/features/osm/OsmAskHost';
 import { QuickWidgetHost } from '@/QuickWidgetHost';
@@ -105,6 +106,7 @@ function Root() {
       </Stack>
       <NavigateChoiceHost />
       <ShareHost />
+      <HandoffHost />
       <OsmAskHost />
       <CrashHost />
       <MarkHost />
