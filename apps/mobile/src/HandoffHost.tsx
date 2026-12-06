@@ -6,6 +6,7 @@ import { deviceLabel } from '@/lib/deviceLabel';
 import { applyHandoff, latestHandoff, pollDelayMs } from '@/lib/handoff';
 import { buzz } from '@/lib/haptics';
 import { useAuth } from '@/store/auth';
+import { useOtherPhones } from '@/store/otherPhones';
 import { useNavigateChoice } from '@/store/navigateChoice';
 import { useRecorder } from '@/store/recorder';
 import { useRideDraft } from '@/store/rideDraft';
@@ -31,7 +32,8 @@ export function HandoffHost() {
     const device = () => ({ deviceId: useSync.getState().deviceId, label: deviceLabel() });
     const check = async () => {
       try {
-        const { items } = await waitingHandoffs(token, device(), ctl.signal);
+        const { items, others } = await waitingHandoffs(token, device(), ctl.signal);
+        useOtherPhones.getState().set(others ?? 0);
         const fresh = items.filter((i) => !opened.has(i.id));
         const newest = latestHandoff(fresh);
         empty = items.length ? 0 : empty + 1;
@@ -61,7 +63,7 @@ export function HandoffHost() {
     if (AppState.currentState === 'active') start();
     // Only in the front: a phone in a pocket or with the screen off asks nothing, which is most of the battery saved.
     const sub = AppState.addEventListener('change', (s) => { stop(); if (s === 'active') start(); });
-    return () => { live = false; ctl.abort(); stop(); sub.remove(); };
+    return () => { live = false; ctl.abort(); stop(); sub.remove(); useOtherPhones.getState().set(0); };
   }, [token, router]);
   return null;
 }

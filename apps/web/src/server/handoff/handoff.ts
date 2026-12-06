@@ -8,8 +8,8 @@ export const HANDOFF = {
   ttlMs: 6 * 3_600_000,
   /** The most a phone may have waiting; more are not queued for it, so one forgotten phone cannot fill the table. */
   maxPending: 20,
-  /** A phone not heard from in this long is no longer a target. */
-  deviceMaxAgeMs: 60 * 86_400_000,
+  /** A phone not heard from in this long is no longer a target, nor counted as another phone (a signed-out or sold phone stops being one). */
+  deviceMaxAgeMs: 14 * 86_400_000,
   maxName: 120,
   maxLabel: 40,
 } as const;
@@ -103,4 +103,11 @@ export async function waitingHandoffs(sql: Sql, userId: string, d: HandoffDevice
 /** The phone has shown these; drops them. Only this phone's own rows can be dropped. */
 export async function confirmHandoffs(sql: Sql, userId: string, d: HandoffDevice, ids: string[]): Promise<void> {
   await sql`delete from handoff where user_id = ${userId} and to_device = ${d.deviceId} and id = any(${ids}::uuid[])`;
+}
+
+/** How many of the rider's other phones have been seen lately: the app shows "Send to other phone" only when there is one. */
+export async function otherPhones(sql: Sql, userId: string, deviceId: string, now: Date): Promise<number> {
+  const since = new Date(now.getTime() - HANDOFF.deviceMaxAgeMs);
+  const [row] = await sql<{ n: number }[]>`select count(*)::int as n from handoff_device where user_id = ${userId} and device_id <> ${deviceId} and last_seen > ${since}`;
+  return row?.n ?? 0;
 }
