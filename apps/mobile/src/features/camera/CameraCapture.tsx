@@ -19,6 +19,7 @@ import { Text } from '@/ui/Text';
 import { cameraTokens as k } from './CameraCapture.tokens';
 import { LookSwatch } from './LookSwatch';
 import { GridOverlay } from './GridOverlay';
+import { Upright, useUprightRotation } from './Upright';
 import { LiveCamera, type LiveCameraHandle } from './LiveCamera';
 
 const FLASH = ['off', 'auto', 'on'] as const;
@@ -31,6 +32,8 @@ const FLASH_LABEL = { off: 'Flash off', auto: 'Flash auto', on: 'Flash on' } as 
  */
 export function CameraCapture({ open, onPhoto, onClose }: { open: boolean; onPhoto: (uri: string, look: FilmLook) => void; onClose: () => void }) {
   const insets = useSafeAreaInsets();
+  // The screen is portrait-only (a Modal on iOS is, unless it lists more); the icons and labels turn with the phone instead, like the iPhone Camera.
+  const turn = useUprightRotation();
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission();
   const [facing, setFacing] = useState<'back' | 'front'>('back');
   const device = useCameraDevice(facing);
@@ -99,19 +102,19 @@ export function CameraCapture({ open, onPhoto, onClose }: { open: boolean; onPho
   const round = { width: k.control, height: k.control, borderRadius: radius.chip, alignItems: 'center' as const, justifyContent: 'center' as const };
   const live = open && hasPermission && !!device;
   return (
-    <Modal visible={open} animationType="slide" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={onClose}>
+    <Modal visible={open} animationType="slide" presentationStyle="fullScreen" supportedOrientations={['portrait']} statusBarTranslucent onRequestClose={onClose}>
       <StatusBar barStyle="light-content" />
       <View style={{ flex: 1, backgroundColor: fixed.shadow, paddingTop: insets.top + space[2], paddingBottom: insets.bottom + space[3] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space[4] }}>
-          <ScalePressable accessibilityRole="button" accessibilityLabel="Close camera" onPress={onClose} style={[round, { backgroundColor: k.chrome }]}><Icon icon={X} size={22} color={fixed.white} /></ScalePressable>
+          <ScalePressable accessibilityRole="button" accessibilityLabel="Close camera" onPress={onClose} style={[round, { backgroundColor: k.chrome }]}><Upright angle={turn}><Icon icon={X} size={22} color={fixed.white} /></Upright></ScalePressable>
           <View style={{ flexDirection: 'row', gap: space[3] }}>
             {device?.hasFlash ? (
               <ScalePressable accessibilityRole="button" accessibilityLabel={FLASH_LABEL[flash]} onPress={() => setFlash(FLASH[(FLASH.indexOf(flash) + 1) % FLASH.length]!)} style={[round, { backgroundColor: flash === 'off' ? k.chrome : k.chromeActive }]}>
-                <Icon icon={flash === 'off' ? ZapOff : Zap} size={20} color={fixed.white} />
+                <Upright angle={turn}><Icon icon={flash === 'off' ? ZapOff : Zap} size={20} color={fixed.white} /></Upright>
               </ScalePressable>
             ) : null}
             <ScalePressable accessibilityRole="button" accessibilityState={{ selected: grid }} accessibilityLabel="Grid" onPress={() => setGrid(!grid)} style={[round, { backgroundColor: grid ? k.chromeActive : k.chrome }]}>
-              <Icon icon={Grid3x3} size={20} color={fixed.white} />
+              <Upright angle={turn}><Icon icon={Grid3x3} size={20} color={fixed.white} /></Upright>
             </ScalePressable>
           </View>
         </View>
@@ -136,7 +139,7 @@ export function CameraCapture({ open, onPhoto, onClose }: { open: boolean; onPho
                 <View style={{ position: 'absolute', bottom: space[3], alignSelf: 'center', flexDirection: 'row', gap: space[2] }}>
                   {k.zooms.map((z) => (
                     <Pressable key={z} accessibilityRole="button" accessibilityLabel={`${z} times zoom`} onPress={() => { buzz.tick(); setZoom(z); }} style={{ minWidth: k.control * 0.8, height: k.control * 0.8, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: zoom === z ? k.chromeActive : k.chrome }}>
-                      <Text variant="caption" style={{ color: fixed.white }}>{z}×</Text>
+                      <Upright angle={turn}><Text variant="caption" style={{ color: fixed.white }}>{z}×</Text></Upright>
                     </Pressable>
                   ))}
                 </View>
@@ -167,10 +170,13 @@ export function CameraCapture({ open, onPhoto, onClose }: { open: boolean; onPho
             const on = l.id === look.id;
             return (
               <Pressable key={l.id} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={l.label} onPress={() => choose(l.id)} style={{ alignItems: 'center', gap: space[1], opacity: on ? 1 : k.dim }}>
+                {/* A fixed slot, wide enough that the swatch and its name still fit inside it when turned on their side, so neighbours never overlap. */}
+                <Upright angle={turn} style={{ width: k.lookSlot, alignItems: 'center', gap: space[1] }}>
                 <View style={{ width: k.swatch, height: k.swatch, borderRadius: radius.chip, overflow: 'hidden', borderWidth: k.swatchRing, borderColor: on ? fixed.white : 'transparent', backgroundColor: k.chrome }}>
                   <LookSwatch id={l.id} size={k.swatch - k.swatchRing * 2} />
                 </View>
                 <Text variant="caption" style={{ color: fixed.white }}>{l.label}</Text>
+                </Upright>
               </Pressable>
             );
           })}
@@ -178,13 +184,13 @@ export function CameraCapture({ open, onPhoto, onClose }: { open: boolean; onPho
 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space[8], marginTop: space[2] }}>
           <ScalePressable accessibilityRole="button" accessibilityLabel="Choose from your photos" onPress={() => void fromLibrary()} style={{ width: k.thumb, height: k.thumb, borderRadius: radius.control, backgroundColor: k.chrome, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon icon={ImageIcon} size={22} color={fixed.white} />
+            <Upright angle={turn}><Icon icon={ImageIcon} size={22} color={fixed.white} /></Upright>
           </ScalePressable>
           <ScalePressable scaleTo={0.92} accessibilityRole="button" accessibilityLabel="Take photo" disabled={!live || busy} onPress={() => void take()} style={{ width: k.shutter, height: k.shutter, borderRadius: radius.chip, borderWidth: k.shutterRing, borderColor: fixed.white, alignItems: 'center', justifyContent: 'center', opacity: live ? 1 : k.dim }}>
             <View style={{ width: k.shutterInner, height: k.shutterInner, borderRadius: radius.chip, backgroundColor: fixed.white }} />
           </ScalePressable>
           <ScalePressable accessibilityRole="button" accessibilityLabel="Flip camera" disabled={!hasPermission} onPress={() => { buzz.tick(); setFacing(facing === 'back' ? 'front' : 'back'); setZoom(k.zooms[0]); }} style={{ width: k.thumb, height: k.thumb, borderRadius: radius.chip, backgroundColor: k.chrome, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon icon={RefreshCcw} size={22} color={fixed.white} />
+            <Upright angle={turn}><Icon icon={RefreshCcw} size={22} color={fixed.white} /></Upright>
           </ScalePressable>
         </View>
       </View>

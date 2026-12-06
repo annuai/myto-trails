@@ -8,6 +8,8 @@ export const cameraTokens = {
   control: 44, thumb: 48,
   /** A look's swatch in the strip (a real preview of the look on a sample photo), its selected ring and the gap to its name. */
   swatch: 60, swatchRing: 2.5,
+  /** The width each look keeps in the strip: the swatch with its name is about this tall, so turned on its side it still fits its own slot. */
+  lookSlot: 72,
   /** Rule-of-thirds lines. */
   gridLine: 1, gridOpacity: 0.35,
   /** Dimmed text and unselected swatches, and the chrome behind round buttons. */
