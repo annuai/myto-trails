@@ -1,12 +1,23 @@
 import type { LatLng } from '@/lib/geo';
 import { resolveSharedPlace, type SharedPlace } from '@/lib/sharedPlace';
 import { searchPlaces } from '@/lib/placeSearch';
+import { kmFrom } from '@/lib/placeScope';
 import { decodePlusCode, findPlusCode, recoverPlusCode } from '@/lib/plusCode';
 
 type Deps = {
   resolve?: (text: string) => Promise<SharedPlace | undefined>;
   search?: (words: string) => Promise<{ point: LatLng; name: string } | undefined>;
+  /** The nearest place named `name` within `km` of `anchor`, if any. */
+  near?: (name: string, anchor: LatLng, km: number) => Promise<{ point: LatLng; name: string } | undefined>;
   ask: (to: LatLng, name?: string) => void;
+};
+
+/** A named place must lie this close to the point its address gives, or it is some other place with the same name. */
+export const NAME_RADIUS_KM = 5;
+
+const placeNear: NonNullable<Deps['near']> = async (name, anchor, km) => {
+  const hits = (await searchPlaces(name, { near: anchor })).places.filter((p) => kmFrom(anchor, p.point) <= km);
+  return hits.sort((a, b) => kmFrom(anchor, a.point) - kmFrom(anchor, b.point))[0];
 };
 
 const topPlace = async (words: string) => (await searchPlaces(words, { scope: 'everywhere' })).places[0];
@@ -59,6 +70,20 @@ async function searchDown(words: string, search: NonNullable<Deps['search']>): P
   return undefined;
 }
 
+/**
+ * A name alone is not a place: many have the same one, hundreds of km apart. Google's share also carries an address, whose locality and postcode are
+ * unambiguous, so that is found first (the anchor) and the name only counts if it lies within NAME_RADIUS_KM of it. When it does not, the anchor itself is
+ * the answer, labelled as near the area, rather than a same-named place somewhere else. `undefined` when the share has no address to anchor on.
+ */
+async function anchoredSearch(words: string, search: NonNullable<Deps['search']>, near: NonNullable<Deps['near']>): Promise<{ point: LatLng; name: string } | undefined> {
+  const [name, ...tail] = words.split(',').map((p) => p.trim()).filter(Boolean);
+  if (!name || !tail.length) return undefined;
+  const anchor = await searchDown(tail.join(', '), search);
+  if (!anchor) return undefined;
+  const hit = await near(name, anchor.point, NAME_RADIUS_KM);
+  return hit ? { point: hit.point, name } : { point: anchor.point, name: `${name} (near ${anchor.name})` };
+}
+
 export type ShareOutcome = { result: 'asked' | 'stale' } | { result: 'failed'; searched?: string };
 
 /**
@@ -71,12 +96,12 @@ export type ShareOutcome = { result: 'asked' | 'stale' } | { result: 'failed'; s
  */
 export async function openSharedPlace(text: string, deps: Deps): Promise<ShareOutcome> {
   const mine = ++latest;
-  const { resolve = resolveSharedPlace, search = topPlace, ask } = deps;
+  const { resolve = resolveSharedPlace, search = topPlace, near = placeNear, ask } = deps;
   let searched: string | undefined;
   try {
     const r = text ? await resolve(text) : undefined;
     if (r && 'search' in r) searched = r.search;
-    const spot = r && 'point' in r ? r : r ? (await fromPlusCode(r.search, search)) ?? (await searchDown(r.search, search)) : undefined;
+    const spot = r && 'point' in r ? r : r ? (await fromPlusCode(r.search, search)) ?? (await anchoredSearch(r.search, search, near)) ?? (await searchDown(r.search, search)) : undefined;
     if (mine !== latest) return { result: 'stale' };
     if (!spot) return { result: 'failed', searched };
     ask(spot.point, spot.name);

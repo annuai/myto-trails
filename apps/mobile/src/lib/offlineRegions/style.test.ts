@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Installed } from './manifest';
-import { bboxesOverlap, chooseStyle, composeLocalStyle, isPmtilesHeader, nextScope, regionAt, SWITCH_GAP_MS, viewportInRegions, type StyleJson } from './style';
+import { bboxesOverlap, chooseStyle, composeLocalStyle, isPmtilesHeader, nextScope, regionAt, scaleStyle, SWITCH_GAP_MS, viewportInRegions, type StyleJson } from './style';
 
 const goa: Installed = { id: 'goa', version: 'v1', bbox: [73.6, 14.9, 74.4, 15.8], mapPath: 'file:///docs/regions/goa.pmtiles', searchPath: 'x' };
 const overlap: Installed = { id: 'konkan', version: 'v1', bbox: [73.0, 14.0, 74.0, 16.5], mapPath: '/docs/regions/konkan.pmtiles', searchPath: 'x' };
@@ -113,4 +113,21 @@ describe('viewportInRegions', () => {
     expect(viewportInRegions({ center: { lat: 28.6, lng: 77.2 } }, [goa])).toBe(false);
   });
   it('uses the bounds over the centre when both are given', () => expect(viewportInRegions({ center: c, bounds: [77, 28.4, 77.4, 28.8] }, [goa])).toBe(false));
+});
+
+describe('scaleStyle', () => {
+  const style = (layer: Record<string, unknown>): StyleJson => ({ version: 8, sources: {}, layers: [{ id: 'a', type: 'symbol', ...layer }] });
+  it('scales plain sizes and the outputs of zoom stops, never the zooms themselves', () => {
+    const out = scaleStyle(style({ layout: { 'text-size': 10, 'icon-size': 1 }, paint: { 'line-width': ['interpolate', ['exponential', 1.2], ['zoom'], 5, 1, 14, 8] } }), 2);
+    expect(out.layers[0].layout).toEqual({ 'text-size': 20, 'icon-size': 2 });
+    expect(out.layers[0].paint).toEqual({ 'line-width': ['interpolate', ['exponential', 1.2], ['zoom'], 5, 2, 14, 16] });
+  });
+  it('leaves colours and other properties alone, and does not change its input', () => {
+    const base = style({ paint: { 'text-color': '#000', 'line-width': 3 } });
+    expect(scaleStyle(base, 2).layers[0].paint).toEqual({ 'text-color': '#000', 'line-width': 6 });
+    expect((base.layers[0].paint as Record<string, unknown>)['line-width']).toBe(3);
+  });
+  it('wraps a non-zoom expression, since "zoom" cannot sit inside a multiplication', () => {
+    expect(scaleStyle(style({ layout: { 'text-size': ['get', 'size'] } }), 2).layers[0].layout).toEqual({ 'text-size': ['*', 2, ['get', 'size']] });
+  });
 });

@@ -12,9 +12,11 @@ describe('openSharedPlace', () => {
   });
   it('searches a named place and asks for the first hit', async () => {
     const ask = vi.fn();
-    const search = vi.fn().mockResolvedValue({ point: spot, name: 'Manchanabele' });
-    expect(await openSharedPlace('link', { resolve: async () => ({ search: 'Manchanabele, Karnataka 562128' }), search, ask })).toEqual({ result: 'asked' });
-    expect(search).toHaveBeenCalledWith('Manchanabele, Karnataka 562128');
+    const search = vi.fn().mockResolvedValue({ point: spot, name: 'Karnataka' });
+    const near = vi.fn().mockResolvedValue({ point: spot, name: 'Manchanabele' });
+    expect(await openSharedPlace('link', { resolve: async () => ({ search: 'Manchanabele, Karnataka 562128' }), search, near, ask })).toEqual({ result: 'asked' });
+    expect(search).toHaveBeenCalledWith('Karnataka 562128');
+    expect(near).toHaveBeenCalledWith('Manchanabele', spot, 5);
     expect(ask).toHaveBeenCalledWith(spot, 'Manchanabele');
   });
   it('fails when the share is no place or the search finds nothing', async () => {
@@ -32,9 +34,19 @@ describe('openSharedPlace', () => {
   it('falls back to the area when the place itself is not in our search, and says the spot is approximate', async () => {
     const ask = vi.fn();
     const search = vi.fn(async (q: string) => (q === 'Manchanabele, Karnataka 562128' ? { point: spot, name: 'Manchanabele' } : undefined));
-    expect(await openSharedPlace('link', { resolve: async () => ({ search: 'Ravi Farmhouse, Manchanabele, Karnataka 562128' }), search, ask })).toEqual({ result: 'asked' });
-    expect(search.mock.calls.map((c) => c[0])).toEqual(['Ravi Farmhouse, Manchanabele, Karnataka 562128', 'Manchanabele, Karnataka 562128']);
+    expect(await openSharedPlace('link', { resolve: async () => ({ search: 'Ravi Farmhouse, Manchanabele, Karnataka 562128' }), search, near: async () => undefined, ask })).toEqual({ result: 'asked' });
+    expect(search.mock.calls.map((c) => c[0])).toEqual(['Manchanabele, Karnataka 562128']);
     expect(ask).toHaveBeenCalledWith(spot, 'Ravi Farmhouse (near Manchanabele)');
+  });
+  // 2026-12-06: a name searched on its own landed on a same-named place far away. The address now fixes where to look; a hit outside that area is never taken.
+  it('never takes a same-named place from outside the address area: the address point is used instead', async () => {
+    const ask = vi.fn();
+    const area = { lat: 12.97, lng: 77.59 };
+    const search = vi.fn(async () => ({ point: area, name: 'Bengaluru' }));
+    const near = vi.fn(async () => undefined); // the only "Cubbon Park" is not within 5 km of the address
+    await openSharedPlace('link', { resolve: async () => ({ search: 'Cubbon Park, Bengaluru, Karnataka 560001' }), search, near, ask });
+    expect(ask).toHaveBeenCalledWith(area, 'Cubbon Park (near Bengaluru)');
+    expect(search).not.toHaveBeenCalledWith('Cubbon Park, Bengaluru, Karnataka 560001');
   });
   it('goes to the exact spot of a Plus Code, restored around the town named after it', async () => {
     const ask = vi.fn();

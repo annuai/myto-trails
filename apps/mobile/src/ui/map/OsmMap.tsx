@@ -18,7 +18,7 @@ import { Text } from '../Text';
 import { ClusterList, ClusterPin, DestinationPin, RiderPin } from './RiderPins';
 import { heatLineLayout, heatPaints } from './heat.tokens';
 import { heatDotFeatures, heatLineFeatures } from '@/lib/heat';
-import { ROUTE_COLOR, TRACK_COLOR } from './style';
+import { MAP_SCALE, ROUTE_COLOR, TRACK_COLOR } from './style';
 import { useMapStyle } from '@/lib/offlineRegions/useMapStyle';
 import { lineFeature, trackFeature, waypointIndexFromPress, waypointsFeature } from './geojson';
 import { useMapDark } from './useMapDark';
@@ -177,9 +177,9 @@ function OsmMapView({ height, line: route, heat, track, trackBreaks, position, a
           <Layer id="heat-halo" type="line" layout={heatLineLayout as never} paint={heatPaint.halo as never} />
           <Layer id="heat-line" type="line" layout={heatLineLayout as never} paint={heatPaint.line as never} />
         </GeoJSONSource>
-        <GeoJSONSource id="guide" data={guideData}><Layer id="guide-line" type="line" layout={round} paint={{ 'line-color': GUIDE_COLOR, 'line-width': 6 }} /></GeoJSONSource>
-        <GeoJSONSource id="route" data={routeData}><Layer id="route-line" type="line" layout={round} paint={{ 'line-color': ROUTE_COLOR, 'line-width': 4 }} /></GeoJSONSource>
-        <GeoJSONSource id="track" data={trackData}><Layer id="track-line" type="line" layout={round} paint={{ 'line-color': TRACK_COLOR, 'line-width': 5 }} /></GeoJSONSource>
+        <GeoJSONSource id="guide" data={guideData}><Layer id="guide-line" type="line" layout={round} paint={{ 'line-color': GUIDE_COLOR, 'line-width': 6 * MAP_SCALE }} /></GeoJSONSource>
+        <GeoJSONSource id="route" data={routeData}><Layer id="route-line" type="line" layout={round} paint={{ 'line-color': ROUTE_COLOR, 'line-width': 4 * MAP_SCALE }} /></GeoJSONSource>
+        <GeoJSONSource id="track" data={trackData}><Layer id="track-line" type="line" layout={round} paint={{ 'line-color': TRACK_COLOR, 'line-width': 5 * MAP_SCALE }} /></GeoJSONSource>
         <GeoJSONSource id="wpts" data={wptsData} hitbox={WAYPOINT_HITBOX} onPress={onWaypoint ? (e) => { const i = waypointIndexFromPress(e.nativeEvent.features); if (i === undefined) return; e.stopPropagation(); onWaypoint(i); } : undefined}><Layer id="wpts-dot" type="circle" paint={{ 'circle-radius': 7, 'circle-color': fixed.white, 'circle-stroke-color': fixed.ink, 'circle-stroke-width': 3 }} /></GeoJSONSource>
         <GeoJSONSource id="riders" data={ridersData}><Layer id="riders-dot" type="circle" paint={{ 'circle-radius': 8, 'circle-color': fixed.route, 'circle-stroke-color': fixed.white, 'circle-stroke-width': 3 }} /></GeoJSONSource>
         <GeoJSONSource id="regroup" data={regroupData}><Layer id="regroup-ring" type="circle" paint={{ 'circle-radius': 11, 'circle-color': fixed.white, 'circle-stroke-color': fixed.track, 'circle-stroke-width': 5 }} /></GeoJSONSource>
