@@ -19,6 +19,7 @@ import { rideTitle } from '@/lib/rideTitle';
 import { asText, distanceKm, durationParts } from '@/lib/units';
 import { chooseDayRoute, rideLoneTrail, startTodaysRide, startTrip } from '@/features/trip/startTrip';
 import { RouteSheet } from '@/features/ride/RouteSheet';
+import { DestinationCard } from '@/features/ride/DestinationCard';
 import { SendToPhoneButton } from '@/features/handoff/SendToPhoneButton';
 import { GetLostSheet } from '@/features/ride/GetLostSheet';
 import { terrainLabel, useGetLost } from '@/features/ride/useGetLost';
@@ -312,12 +313,10 @@ export default function RideReady() {
             ? <OsmMap height={260} radius={24} interactive={false} position={here} line={toDest?.line} destination={mapDest} />
             : <OsmMap height={220} radius={24} follow interactive={false} position={here} />}
           {showDest && mapDest ? (
-            <View pointerEvents="none" style={{ position: 'absolute', left: space[3], bottom: space[3], right: space[3], borderRadius: radius.control, backgroundColor: colors.card, paddingHorizontal: space[4], paddingVertical: space[3], gap: space.half }}>
-              <Text variant="bodyMedium" numberOfLines={1}>{mapDest.name}</Text>
-              <Text variant="label" tone="muted">{toDest ? `${asText(distanceKm(toDest.totalM / 1000))} · about ${asText(durationParts(Math.max(1, toDest.etaMin) * 60))}` : toDestFailed ? 'The road service could not be reached. You will still be guided once you are riding.' : here ? 'Finding the road…' : 'Finding your location…'}</Text>
-            </View>
+            <DestinationCard name={mapDest.name} summary={toDest ? `${asText(distanceKm(toDest.totalM / 1000))} · about ${asText(durationParts(Math.max(1, toDest.etaMin) * 60))}` : toDestFailed ? 'The road service could not be reached. You will still be guided once you are riding.' : here ? 'Finding the road…' : 'Finding your location…'}>
+              {groupMode ? null : <SendToPhoneButton place={mapDest} kind={lost ? 'lost' : 'destination'} />}
+            </DestinationCard>
           ) : null}
-          {showDest && mapDest && !groupMode ? <View style={{ marginTop: space[3] }}><SendToPhoneButton place={mapDest} kind={lost ? 'lost' : 'destination'} /></View> : null}
         </View>
       ) : null}
       <Text variant="caption" tone="muted" style={{ marginTop: space[2] }}>

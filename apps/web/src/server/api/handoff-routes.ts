@@ -1,7 +1,7 @@
 // API routes of phone to phone handoff: send a place to the rider's other phones, ask what is waiting, confirm it was shown.
 // Reuses the `sync` scope the app's token already has, so phones already signed in need no new token.
 
-import { confirmHandoffs, parseAck, parseDevice, parseSend, sendHandoff, waitingHandoffs } from "../handoff/handoff";
+import { confirmHandoffs, otherPhones, parseAck, parseDevice, parseSend, sendHandoff, waitingHandoffs } from "../handoff/handoff";
 import { ApiError, ok, type Ctx, type RouteDef } from "./http";
 
 const bad = (m: string) => new ApiError(400, "invalid_request", m);
@@ -25,12 +25,13 @@ export const handoffRoutes: RouteDef[] = [
   },
   {
     method: "GET", path: "/handoff", access: "sync",
-    summary: "What is waiting for this phone (?deviceId=&label=). Asking registers the phone. Nothing is removed until it is confirmed",
+    summary: "What is waiting for this phone (?deviceId=&label=), and how many other phones of yours were seen lately (others). Asking registers the phone. Nothing is removed until it is confirmed",
     async handler(c) {
       const r = parseDevice({ deviceId: c.url.searchParams.get("deviceId"), label: c.url.searchParams.get("label") });
       if (!r.ok) throw bad(r.error);
       await hourly(c, "poll", 600);
-      return ok({ items: await waitingHandoffs(c.sql, c.userId, r.value, c.now) });
+      const items = await waitingHandoffs(c.sql, c.userId, r.value, c.now);
+      return ok({ items, others: await otherPhones(c.sql, c.userId, r.value.deviceId, c.now) });
     },
   },
   {
