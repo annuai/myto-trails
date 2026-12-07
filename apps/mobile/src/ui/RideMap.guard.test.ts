@@ -12,3 +12,13 @@ describe('the ride replay head', () => {
     expect(readFileSync(join(__dirname, '../lib/useGlidingPuck.ts'), 'utf8')).toMatch(/ms <= 0/);
   });
 });
+
+// Under inverted colours the story turned light but its map stayed dark under the light veil: the card passed its already turned-over mode to a
+// map that turns it over again (2026-12-07).
+describe('the ride story map under inverted colours', () => {
+  it('turns the card mode over once before asking the map for it', () => {
+    const src = readFileSync(join(__dirname, 'RideHero.tsx'), 'utf8');
+    expect(src).toContain("useMapDark(mode === 'dark')");
+    expect(src).not.toContain("dark={mode === 'dark'}");
+  });
+});

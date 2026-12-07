@@ -4,6 +4,7 @@ import { closingAt, prepareClosing } from '@/lib/closing';
 import type { LatLng } from '@/lib/geo';
 import { buzz } from '@/lib/haptics';
 import { media, motion, type Tint } from '@/theme/tokens';
+import { useMapDark } from './map/useMapDark';
 import { OsmMap } from './map/OsmMap';
 import { useProgress } from './motionHooks';
 import { RouteArt } from './RouteArt';
@@ -53,7 +54,9 @@ export function RideMap({ points, breaks, waypoints, height = media.mapCard, rad
     if (inking) was.current = true;
     else if (was.current) { was.current = false; buzz.confirm(); onDone.current?.(); }
   }, [inking]);
-  const art = <RouteArt points={points} tint={dark ? 'night' : tint} height={height} radius={radius} />;
+  // The drawn route stands in for the map, so it takes the darkness the map would be drawn in, inverted colours included.
+  const shownDark = useMapDark(dark);
+  const art = <RouteArt points={points} tint={shownDark ? 'night' : tint} height={height} radius={radius} />;
   if (points.length < 2) return art;
   const picture = (
     <View pointerEvents="none" style={{ height }}>
