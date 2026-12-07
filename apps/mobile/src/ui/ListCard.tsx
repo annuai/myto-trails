@@ -57,6 +57,7 @@ export function Row({ label, sub, value, right, icon, onPress, mono, chevron, to
     </View>
   );
   return onPress ? (
-    <ScalePressable scaleTo={0.985} accessibilityRole="button" onPress={onPress}>{({ pressed }) => content(pressed)}</ScalePressable>
+    // No shrink: the pressed fill runs to the card's edges, and a shrunken fill shows the card around it as a border.
+    <ScalePressable scaleTo={1} accessibilityRole="button" onPress={onPress}>{({ pressed }) => content(pressed)}</ScalePressable>
   ) : content(false);
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Contour widget's background: brand red lit from the top left, settling into the warm ink (never blue). A shape, as
+     Glance has no gradient; its corners also round on Android 11 and older, where Glance's cornerRadius does nothing. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+  <gradient android:angle="315" android:startColor="#a8432f" android:centerColor="#6e2a1f" android:endColor="#2b1c1b" />
+  <corners android:radius="24dp" />
+</shape>

@@ -13,6 +13,12 @@ buildscript {
   }
 }
 
+// The widget layout built into the APK (drawn until the app has run) is compiled from src/features/widgets, but expo-widgets
+// lists only its config file as an input, so Gradle kept shipping the old layout after an edit. Rebuild it every time.
+subprojects {
+  tasks.matching { it.name == 'generateExpoWidgetsLayoutRegistry' }.configureEach { outputs.upToDateWhen { false } }
+}
+
 allprojects {
   repositories {
     google()
