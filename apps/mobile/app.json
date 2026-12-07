@@ -12,6 +12,7 @@
       "bundleIdentifier": "com.myto-moto.myto",
       "appleTeamId": "42XYUS7TVE",
       "infoPlist": {
+        "NSAppleMusicUsageDescription": "Myto Moto plays, pauses and skips your music from the ride screen.",
         "NSAlarmKitUsageDescription": "Myto Moto rings a wake-up alarm before a ride you planned, and warns you before a snooze would make you miss the sunrise."
       }
     },

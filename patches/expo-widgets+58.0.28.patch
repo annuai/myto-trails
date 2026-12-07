@@ -61,7 +61,7 @@ index b0b6479..74587ae 100644
  import expo.modules.widgets.notifications.ExpoWidgetsNotificationReceiver
  
  internal const val WIDGET_INTERACTION_ACTION = "expo.modules.widgets.ACTION_WIDGET_INTERACTION"
-@@ -27,6 +28,14 @@ internal data class WidgetInteraction(
+@@ -27,6 +28,19 @@ internal data class WidgetInteraction(
  )
  
  internal fun WidgetInteraction.toGlanceAction(context: Context): Action {
@@ -72,6 +72,11 @@ index b0b6479..74587ae 100644
 +      .setPackage(context.packageName)
 +      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 +    return actionStartActivity(open)
++  }
++  // "launch" is the widget's own background: the app comes forward on the screen it was left on. A link such as myto://
++  // would instead navigate home, away from a live ride.
++  if (target == "launch") {
++    context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { return actionStartActivity(it) }
 +  }
    val intent = when (source) {
      is InteractionSource.Widget -> Intent(WIDGET_INTERACTION_ACTION)

@@ -12,6 +12,7 @@ type Symbol = NonNullable<ComponentProps<typeof Image>['systemName']>;
  * `containerBackground` is required from iOS 17: without it the system replaces the widget with "Please adopt
  * containerBackground API", whose tap opens an Apple docs URL as a route. The body is compiled separately and cannot
  * use imports or outside constants, so the links and colours are written here (links match QUICK_LINKS in lib/quickWidget).
+ * A tap outside the tiles opens the app: WidgetKit does that itself while there is no `widgetURL`, so none is set.
  */
 const QuickActions = createWidget('QuickActions', (props: QuickWidgetProps, env) => {
   'widget';
@@ -48,6 +49,6 @@ const QuickActions = createWidget('QuickActions', (props: QuickWidgetProps, env)
       ? <VStack spacing={10}>{header}<HStack spacing={10}>{ride}{sos}</HStack><HStack spacing={10}>{group}{checkin}</HStack></VStack>
       : <VStack spacing={8}>{header}<HStack spacing={8}>{ride}{sos}{group}{checkin}</HStack></VStack>;
   return <VStack modifiers={[padding({ all: 4 }), containerBackground(deep, 'widget')]}>{body}</VStack>;
-}, { recording: false, paused: false, km: '', unit: 'km', clock: '', group: false });
+}, { recording: false, paused: false, km: '', unit: 'km', clock: '', group: false, contour: true });
 
 export default QuickActions;

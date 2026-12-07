@@ -21,8 +21,11 @@ const QuickActions = createWidget('QuickActions', (props: QuickWidgetProps) => {
   const white = '#ffffff';
   const soft = '#f3d9d3';
   const status = !props.recording ? 'Ready to ride' : `${props.paused ? 'Paused' : 'Recording'} · ${props.km} ${props.unit} · ${props.clock}`;
+  // Contour's gradients are drawables behind the content (res/drawable/widget_contour_*); a flat fill would cover them.
+  const shade = (name: string) => <Image source={{ uri: name }} contentScale="fillBounds" modifiers={[fillMaxSize()]} />;
   const tile = (icon: string, label: string, target: string, fill: string) => (
-    <Button {...({ target } as object)} modifiers={[weight(1), fillMaxHeight(), background(fill), cornerRadius(16)]}>
+    <Button {...({ target } as object)} modifiers={props.contour ? [weight(1), fillMaxHeight()] : [weight(1), fillMaxHeight(), background(fill), cornerRadius(16)]}>
+      {props.contour ? shade(fill === red ? 'widget_contour_sos' : 'widget_contour_tile') : null}
       <Column horizontalAlignment="center" verticalArrangement="center">
         <Image source={{ uri: icon }} tint={white} contentDescription={label} modifiers={[size(28, 28)]} />
         <Spacer modifiers={[height(2)]} />
@@ -36,17 +39,21 @@ const QuickActions = createWidget('QuickActions', (props: QuickWidgetProps) => {
   const sos = tile('ic_widget_siren', 'SOS', props.recording ? 'open:myto://ride/live?sos=1' : 'open:myto://sos', red);
   const group = tile('ic_widget_users', props.group ? 'Group ride' : 'Group', 'open:myto://ride?mode=group', brand);
   const checkin = tile('ic_widget_check', 'Check-in', 'open:myto://ride?checkin=1', brand);
+  // The whole widget is a button behind the tiles: without it a tap outside a tile does nothing on Android. The tiles keep their own taps.
   return (
-    <Column horizontalAlignment="center" modifiers={[fillMaxSize(), background(card), cornerRadius(24), paddingAll(12)]}>
-      <Row verticalAlignment="center">
-        <Image source={{ uri: props.recording ? 'ic_widget_record' : 'ic_widget_bolt' }} tint={soft} modifiers={[size(16, 16)]} />
-        <Spacer modifiers={[width(6)]} />
-        <Text maxLines={1} style={{ fontWeight: 'bold', fontSize: 13 }} color={soft}>{status}</Text>
-      </Row>
-      <Spacer modifiers={[height(6)]} />
-      <Row modifiers={[fillMaxWidth(), weight(1)]}>{ride}<Spacer modifiers={[width(8)]} />{sos}<Spacer modifiers={[width(8)]} />{group}<Spacer modifiers={[width(8)]} />{checkin}</Row>
-    </Column>
+    <Button {...({ target: 'launch' } as object)} modifiers={props.contour ? [fillMaxSize()] : [fillMaxSize(), background(card), cornerRadius(24)]}>
+      {props.contour ? shade('widget_contour_card') : null}
+      <Column horizontalAlignment="center" modifiers={[fillMaxSize(), paddingAll(12)]}>
+        <Row verticalAlignment="center">
+          <Image source={{ uri: props.recording ? 'ic_widget_record' : 'ic_widget_bolt' }} tint={soft} modifiers={[size(16, 16)]} />
+          <Spacer modifiers={[width(6)]} />
+          <Text maxLines={1} style={{ fontWeight: 'bold', fontSize: 13 }} color={soft}>{status}</Text>
+        </Row>
+        <Spacer modifiers={[height(6)]} />
+        <Row modifiers={[fillMaxWidth(), weight(1)]}>{ride}<Spacer modifiers={[width(8)]} />{sos}<Spacer modifiers={[width(8)]} />{group}<Spacer modifiers={[width(8)]} />{checkin}</Row>
+      </Column>
+    </Button>
   );
-}, { recording: false, paused: false, km: '', unit: 'km', clock: '', group: false });
+}, { recording: false, paused: false, km: '', unit: 'km', clock: '', group: false, contour: true });
 
 export default QuickActions;

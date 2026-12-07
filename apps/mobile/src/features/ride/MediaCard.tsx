@@ -10,16 +10,19 @@ import { IconButton } from '@/ui/IconButton';
 import { Marquee } from '@/ui/Marquee';
 import { ScalePressable } from '@/ui/motion';
 import { Text } from '@/ui/Text';
-import type { NowPlayingStatus } from './useNowPlaying';
+import { musicApp } from '@/lib/musicApps';
+import { useMusicApp } from '@/store/musicApp';
+import type { MediaCommand, NowPlayingStatus } from './useNowPlaying';
 
-type Props = { status: NowPlayingStatus; track?: Track; onCommand: (name: 'play' | 'pause' | 'next' | 'previous') => void; onAllow: () => void };
+type Props = { status: NowPlayingStatus; track?: Track; onCommand: (name: MediaCommand) => void; onAllow: () => void; onStart: () => void };
 
 /**
  * The ride's media panel: it takes the place of the numbers in their own card, same fill and edge, so showing it moves nothing else on the screen.
  * The cover, the title and artist (the title rolls when long), then previous, play or pause, and next. Without notification access it asks once.
  */
-export function MediaCard({ status, track, onCommand, onAllow }: Props) {
+export function MediaCard({ status, track, onCommand, onAllow, onStart }: Props) {
   const { c } = useTheme();
+  const chosen = musicApp(useMusicApp((s) => s.app));
   const tile = size.target;
   const cover = (
     <View style={{ width: tile, height: tile, borderRadius: radius.control, overflow: 'hidden', backgroundColor: c.line, alignItems: 'center', justifyContent: 'center' }}>
@@ -29,7 +32,7 @@ export function MediaCard({ status, track, onCommand, onAllow }: Props) {
   return (
     <Card padded={false} fill={c.hudFill} style={{ paddingHorizontal: space[3], paddingVertical: space[2], minHeight: size.button + space[2] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: size.button }}>
-        {cover}
+        {status === 'controls' && chosen ? <ScalePressable accessibilityRole="button" accessibilityLabel={`Open ${chosen.name}`} onPress={onStart}>{cover}</ScalePressable> : cover}
         {status === 'needs-access' ? (
           <>
             <View style={{ flex: 1, gap: space.half }}>
@@ -53,11 +56,29 @@ export function MediaCard({ status, track, onCommand, onAllow }: Props) {
               <IconButton plain size={size.compact} icon={SkipForward} label="Next song" onPress={() => onCommand('next')} />
             </View>
           </>
+        ) : status === 'controls' ? (
+          <>
+            <View style={{ flex: 1, gap: space.half }}>
+              <Text variant="bodyMedium" numberOfLines={1}>{chosen ? chosen.name : 'Music'}</Text>
+              <Text variant="caption" tone="muted" numberOfLines={1}>{chosen ? 'Tap the note to open it' : 'Pick a music app in Others'}</Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+              <IconButton plain size={size.compact} icon={SkipBack} label="Previous song" onPress={() => onCommand('previous')} />
+              <ScalePressable accessibilityRole="button" accessibilityLabel="Play or pause music" onPress={() => onCommand('toggle')}
+                style={{ width: size.target, height: size.target, borderRadius: radius.chip, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon icon={Play} size={22} color={c.accentInk} />
+              </ScalePressable>
+              <IconButton plain size={size.compact} icon={SkipForward} label="Next song" onPress={() => onCommand('next')} />
+            </View>
+          </>
         ) : (
-          <View style={{ flex: 1, gap: space.half }}>
-            <Text variant="bodyMedium" numberOfLines={1}>Nothing playing</Text>
-            <Text variant="caption" tone="muted" numberOfLines={1}>Start music in any app.</Text>
-          </View>
+          <>
+            <View style={{ flex: 1, gap: space.half }}>
+              <Text variant="bodyMedium" numberOfLines={1}>Nothing playing</Text>
+              <Text variant="caption" tone="muted" numberOfLines={1}>{chosen ? 'Start it from here.' : 'Pick a music app in Others.'}</Text>
+            </View>
+            {chosen ? <Button variant="soft" label={`Play ${chosen.name}`} onPress={onStart} /> : null}
+          </>
         )}
       </View>
     </Card>

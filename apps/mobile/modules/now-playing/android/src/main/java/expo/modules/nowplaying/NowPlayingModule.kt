@@ -9,6 +9,7 @@ import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
+import android.view.KeyEvent
 import android.os.Looper
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
@@ -135,7 +136,20 @@ class NowPlayingModule : Module() {
         "pause" -> t.pause()
         "next" -> t.skipToNext()
         "previous" -> t.skipToPrevious()
+        "toggle" -> if (controller?.playbackState?.state == PlaybackState.STATE_PLAYING) t.pause() else t.play()
       }
+    }
+
+    /**
+     * Starts a music app without opening it: a play key press addressed to its package, which its media button receiver answers (Spotify, YouTube Music and Apple Music have one).
+     * Returns false when the app is not installed, so JS can tell the rider instead of doing nothing.
+     */
+    Function("startApp") { pkg: String ->
+      if (context.packageManager.getLaunchIntentForPackage(pkg) == null) return@Function false
+      for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+        context.sendBroadcast(Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(pkg).putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PLAY)))
+      }
+      true
     }
   }
 }

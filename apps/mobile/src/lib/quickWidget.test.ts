@@ -5,15 +5,18 @@ import { isRoutableQuickLink, QUICK_LINKS, quickWidgetProps } from './quickWidge
 
 describe('quickWidgetProps', () => {
   it('is empty of numbers when no ride is recording', () => {
-    expect(quickWidgetProps({ recording: false, paused: true, group: false, elapsedMs: 5000, meters: 900 })).toMatchObject({ recording: false, paused: false, km: '', clock: '' });
+    expect(quickWidgetProps({ recording: false, paused: true, group: false, elapsedMs: 5000, meters: 900, contour: false })).toMatchObject({ recording: false, paused: false, km: '', clock: '' });
+  });
+  it('carries the picked style to the widget', () => {
+    expect(quickWidgetProps({ recording: false, paused: false, group: false, elapsedMs: 0, meters: 0, contour: true }).contour).toBe(true);
   });
   it('shows distance and whole minutes while riding', () => {
-    const p = quickWidgetProps({ recording: true, paused: false, group: true, elapsedMs: 65 * 60_000, meters: 12_340 });
+    const p = quickWidgetProps({ recording: true, paused: false, group: true, elapsedMs: 65 * 60_000, meters: 12_340, contour: false });
     expect(p).toMatchObject({ recording: true, paused: false, group: true, clock: '1 h 05 min' });
     expect(p.km).not.toBe('');
   });
   it('says paused only while recording', () => {
-    expect(quickWidgetProps({ recording: true, paused: true, group: false, elapsedMs: 120_000, meters: 0 })).toMatchObject({ paused: true, clock: '2 min' });
+    expect(quickWidgetProps({ recording: true, paused: true, group: false, elapsedMs: 120_000, meters: 0, contour: false })).toMatchObject({ paused: true, clock: '2 min' });
   });
 });
 

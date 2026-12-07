@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 import { NowPlayingNative } from '../../../modules/now-playing';
 import { readTrack, type Track } from '@/lib/nowPlaying';
+import { musicApp, startMode } from '@/lib/musicApps';
+import { useMusicApp } from '@/store/musicApp';
 
-export type NowPlayingStatus = 'needs-access' | 'idle' | 'ready';
+export type NowPlayingStatus = 'needs-access' | 'idle' | 'ready' | 'controls';
+export type MediaCommand = 'play' | 'pause' | 'toggle' | 'next' | 'previous';
 
-/** Whether this phone can show what is playing: Android with the module in the build. iPhone cannot read other apps' media. */
-export const canShowMedia = Platform.OS === 'android' && !!NowPlayingNative;
+/** Whether this phone can show the media panel: the module is in the build. */
+export const canShowMedia = !!NowPlayingNative;
+/** iPhone cannot read other apps' media, so its panel is the three buttons alone, with no title or cover. */
+export const controlsOnly = Platform.OS === 'ios';
 
 /**
  * What the phone is playing and the controls for it. Watches only while `open` (the panel is showing), so nothing runs, and no battery goes,
@@ -18,6 +23,7 @@ export function useNowPlaying(open: boolean) {
   useEffect(() => {
     const native = NowPlayingNative;
     if (!native || !open) return;
+    if (controlsOnly) return;
     let sub: { remove(): void } | undefined;
     const show = (t: Track | undefined) => { setTrack(t); setStatus(t ? 'ready' : 'idle'); };
     const begin = () => {
@@ -31,8 +37,18 @@ export function useNowPlaying(open: boolean) {
     return () => { sub?.remove(); app.remove(); native.stop(); };
   }, [open]);
   return {
-    status, track,
-    command: (name: 'play' | 'pause' | 'next' | 'previous') => NowPlayingNative?.command(name),
+    // iPhone has nothing to watch, so its panel is always the buttons.
+    status: controlsOnly ? ('controls' as NowPlayingStatus) : status, track,
+    command: (name: MediaCommand) => NowPlayingNative?.command(name),
+    /** Starts the music app chosen in settings: in the background where the phone allows it, else by opening it. */
+    startDefault: () => {
+      const app = musicApp(useMusicApp.getState().app);
+      if (!app) return;
+      const os = Platform.OS === 'ios' ? 'ios' : 'android';
+      const started = startMode(os, app.id) === 'background' && NowPlayingNative?.startApp(app.pkg);
+      // Not installed (Android) or not startable from here (iPhone): open it, which also tells the rider what is missing.
+      if (!started) void Linking.openURL(app.url).catch(() => undefined);
+    },
     allow: () => NowPlayingNative?.openAccessSettings(),
   };
 }
