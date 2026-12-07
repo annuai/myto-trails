@@ -4,7 +4,7 @@
     "slug": "myto",
     "scheme": "myto",
     "icon": "./assets/icon.png",
-    "version": "0.14.0",
+    "version": "0.15.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -43,7 +43,9 @@
             "NSExtensionActivationSupportsWebURLWithMaxCount": 1,
             "NSExtensionActivationSupportsText": true
           },
-          "androidIntentFilters": ["text/*"]
+          "androidIntentFilters": [
+            "text/*"
+          ]
         }
       ],
       [
