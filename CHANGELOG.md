@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.15.0](https://github.com/annuai/myto-trails/compare/v0.14.0...v0.15.0) (2026-12-07)
+
+
+### Features
+
+* destination card under the map; Send to other phone only when another phone is signed in ([#91](https://github.com/annuai/myto-trails/issues/91)) ([2beac87](https://github.com/annuai/myto-trails/commit/2beac87f13b2ee55d152c301f29faff54c16973f))
+* **mobile:** media controls and music app choice; widget tap, gradient and pressed-row fixes ([#93](https://github.com/annuai/myto-trails/issues/93)) ([b1102a3](https://github.com/annuai/myto-trails/commit/b1102a35dd19932f8b83984126dc8cee8e5c37fa))
+
+
+### Bug Fixes
+
+* **mobile:** ride story map matches its card under inverted colours ([#94](https://github.com/annuai/myto-trails/issues/94)) ([f84e406](https://github.com/annuai/myto-trails/commit/f84e406e5cfadf44487804009fedb3119ab93afc))
+
 ## [0.14.0](https://github.com/annuai/myto-trails/compare/v0.13.0...v0.14.0) (2026-11-30)
 
 
