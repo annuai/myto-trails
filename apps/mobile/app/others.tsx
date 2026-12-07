@@ -1,6 +1,6 @@
 import { Linking, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Activity, Bug, ChartColumn, Contrast, Gauge, Map as MapIcon, MapPinned, MessagesSquare, Palette, Route, Sparkles, Vibrate } from 'lucide-react-native';
+import { Activity, Bug, ChartColumn, Contrast, Gauge, Map as MapIcon, MapPinned, MessagesSquare, Music, Palette, Route, Sparkles, Vibrate } from 'lucide-react-native';
 import { DISCORD_URL } from '@moto-trails/domain';
 import { setUsageStats } from '@/lib/analytics';
 import { useAppearance } from '@/store/appearance';
@@ -36,6 +36,7 @@ export default function Others() {
         {motion === 'unsupported' ? null : <Row icon={Activity} label={Platform.OS === 'android' ? 'Physical activity' : 'Motion & Fitness'}
           sub={motion === 'denied' ? 'Off. Turn it on in Settings so notes and search open sooner when you stop' : motion === 'granted' ? 'Tells a red light from riding. It stays on this phone' : 'Asked before your next ride'}
           value={motion === 'granted' ? 'On' : 'Off'} onPress={motion === 'denied' ? () => void Linking.openSettings() : undefined} />}
+        <Row icon={Music} label="Music app" sub="Which app the ride screen's play button starts" onPress={() => router.push('/music')} />
         <Row icon={Route} label="Routes" sub="Spoken directions, and roads to avoid or prefer" onPress={() => router.push('/routing')} />
         <Row icon={MapPinned} label="Offline maps" sub="Keep a region's map, place search and directions on your phone" onPress={() => router.push('/offline-maps')} />
         <Row icon={MapIcon} label="Improve the map" sub="Share rides with OpenStreetMap" value={osmOn ? 'On' : 'Off'} onPress={() => router.push('/osm')} />

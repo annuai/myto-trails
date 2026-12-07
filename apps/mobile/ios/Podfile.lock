@@ -348,6 +348,8 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
+  - NowPlaying (1.0.0):
+    - ExpoModulesCore
   - OfflineRouter (1.0.0):
     - ExpoModulesCore
   - RCT-Folly (2024.11.18.00):
@@ -2711,6 +2713,7 @@ DEPENDENCIES:
   - NetworkKind (from `../modules/network-kind/ios`)
   - NitroImage (from `../../../node_modules/react-native-nitro-image`)
   - NitroModules (from `../../../node_modules/react-native-nitro-modules`)
+  - NowPlaying (from `../modules/now-playing/ios`)
   - OfflineRouter (from `../modules/offline-router/ios`)
   - RCT-Folly (from `build/rndeps-facades/RCT-Folly`)
   - RCTDeprecation (from `build/rncore-facades/RCTDeprecation`)
@@ -2932,6 +2935,8 @@ EXTERNAL SOURCES:
     :path: "../../../node_modules/react-native-nitro-image"
   NitroModules:
     :path: "../../../node_modules/react-native-nitro-modules"
+  NowPlaying:
+    :path: "../modules/now-playing/ios"
   OfflineRouter:
     :path: "../modules/offline-router/ios"
   RCT-Folly:
@@ -3188,6 +3193,7 @@ SPEC CHECKSUMS:
   NetworkKind: b6c9c3c1d65aa3b0f3349145f9d7970d69fa6de9
   NitroImage: eb713c7afe8fe1f6122d26e28d5c35f2b6495b82
   NitroModules: f1a11047ebbb0202a7d0033d6e99ad0527d34b00
+  NowPlaying: 9cd16aa93ad0f5afe397a40157d4c3399430f6b1
   OfflineRouter: 5e1b137f15e3694d71f95d29015a642351707167
   RCT-Folly: 82921e585c0400eda46fac1068297aa9dfb035e4
   RCTDeprecation: c62b9b3fbf0d26b76755f3ebd1c913a4fb469dde

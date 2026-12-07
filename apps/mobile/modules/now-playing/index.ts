@@ -9,9 +9,11 @@ type Native = {
   /** Starts watching and returns what is playing now; `onChange` follows. Nothing runs until this is called. */
   start(): NowPlayingEvent;
   stop(): void;
-  command(name: 'play' | 'pause' | 'next' | 'previous'): void;
+  command(name: 'play' | 'pause' | 'toggle' | 'next' | 'previous'): void;
+  /** Starts a music app without opening it (Android: a play key press to its package; iPhone: Apple Music only). False when it could not. */
+  startApp(pkg: string): boolean;
   addListener(event: 'onChange', listener: (e: NowPlayingEvent) => void): { remove(): void };
 };
 
-/** Android only; missing on iPhone (it cannot read other apps' media), in Expo Go, on the web, in tests and in builds made before this module. */
+/** On iPhone only the commands work (it cannot read other apps' media); missing in Expo Go, on the web, in tests and in builds made before this module. */
 export const NowPlayingNative = requireOptionalNativeModule<Native>('NowPlaying');

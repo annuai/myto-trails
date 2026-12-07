@@ -344,7 +344,7 @@ function LiveBody() {
   const media = useNowPlaying(mediaOpen);
   // The media panel takes the numbers' place in the same card, so showing it moves nothing else.
   const statsStrip = <StatsStrip distance={distance} time={clock(r.elapsedMs(nowMs()))} speed={speed} paused={r.paused} note={fixNote} />;
-  const stats = mediaOpen && canShowMedia ? <MediaCard status={media.status} track={media.track} onCommand={media.command} onAllow={media.allow} /> : statsStrip;
+  const stats = mediaOpen && canShowMedia ? <MediaCard status={media.status} track={media.track} onCommand={media.command} onAllow={media.allow} onStart={media.startDefault} /> : statsStrip;
   const status = (
     <View style={{ gap: space[2] }}>
       {r.error ? <Banner eyebrow="Storage" title={r.error} /> : null}
