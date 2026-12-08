@@ -6,7 +6,7 @@ import type { SyncBlobClass } from "./limits";
 import { resolveWith, stableStringify, type MergeOutcome, type MergeRule, type SyncData, type SyncSide } from "./merge";
 
 export const SYNC_COLLECTIONS = [
-  "ride", "trip", "todo", "fuel", "journal_entry", "journal_title", "contact", "licence", "vehicle", "medical", "bike", "place", "document", "settings", "badges",
+  "ride", "trip", "todo", "fuel", "journal_entry", "journal_title", "contact", "licence", "vehicle", "medical", "bike", "place", "document", "settings", "badges", "saved_place",
 ] as const;
 /** A synced collection's name. */
 export type SyncCollection = (typeof SYNC_COLLECTIONS)[number];
@@ -64,6 +64,8 @@ export const SYNC_REGISTRY: Readonly<Record<SyncCollection, SyncCollectionSpec>>
   document: spec("document", 40, { blobs: media }),
   settings: spec("settings", 1, { merge: "settings", maxRecordBytes: 32 * KB }),
   badges: spec("badges", 1, { merge: "badges" }),
+  // Places the rider named to go to again (not Home or Work, which are `place`). Same cap as the phone (`MAX_SAVED`).
+  saved_place: spec("saved_place", 200),
 };
 
 /** Collections that hold one record, whose `localId` is the collection's name. */

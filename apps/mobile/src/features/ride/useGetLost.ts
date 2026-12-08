@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react';
 import type { LatLng } from '@/lib/geo';
 import { findLostPlace } from '@/lib/getLost/getLost';
 import { terrainById, type Reach, type TerrainId } from '@/lib/getLost/terrains';
+import { useRecentPlaces } from '@/store/recentPlaces';
 import { useRideDraft } from '@/store/rideDraft';
 
 /** What the rider reads when no place turned up. */
@@ -26,6 +27,7 @@ export function useGetLost(here: LatLng | undefined): { ask: (terrain: TerrainId
       const r = await findLostPlace({ terrain, reach, here, seen, signal: ctl.signal });
       if (!r.ok) return LOST_PROBLEM[r.why];
       useRideDraft.getState().setDest({ lat: r.place.point.lat, lng: r.place.point.lng, name: r.place.name });
+      useRecentPlaces.getState().add({ name: r.place.name, detail: `Get lost · ${terrainLabel(terrain)}`, lat: r.place.point.lat, lng: r.place.point.lng, from: 'lost' });
       useRideDraft.getState().setLost({ terrain, reach, seen: [...seen, r.place.id] });
       return undefined;
     } catch (e) {

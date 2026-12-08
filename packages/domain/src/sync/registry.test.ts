@@ -5,7 +5,7 @@ import { SYNC_COLLECTIONS, SYNC_REGISTRY, attachTripLines, detachTripLines, isSy
 
 describe("registry", () => {
   it("lists every collection the server will accept, each with sane limits", () => {
-    expect([...SYNC_COLLECTIONS].sort()).toEqual(["badges", "bike", "contact", "document", "fuel", "journal_entry", "journal_title", "licence", "medical", "place", "ride", "settings", "todo", "trip", "vehicle"]);
+    expect([...SYNC_COLLECTIONS].sort()).toEqual(["badges", "bike", "contact", "document", "fuel", "journal_entry", "journal_title", "licence", "medical", "place", "ride", "saved_place", "settings", "todo", "trip", "vehicle"]);
     for (const c of SYNC_COLLECTIONS) {
       const s = SYNC_REGISTRY[c];
       expect(s.name).toBe(c);

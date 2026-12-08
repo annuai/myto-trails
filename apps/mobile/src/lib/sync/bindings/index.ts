@@ -12,25 +12,26 @@ import { usePlaces } from '@/store/places';
 import { useProfile } from '@/store/profile';
 import { useRegion } from '@/store/region';
 import { useRides } from '@/store/rides';
+import { useSavedDestinations } from '@/store/savedDestinations';
 import { useRoutePrefs } from '@/store/routePrefs';
 import { useSyncLocal } from '@/store/syncLocal';
 import { useTodos } from '@/store/todos';
 import { useTrips } from '@/store/trips';
 import type { Binding } from '../binding';
 import { fuelBinding, journalEntryBinding, journalTitleBinding } from './journal';
-import { badgesBinding, bikeBinding, contactBinding, documentBinding, licenceBinding, medicalBinding, placeBinding, vehicleBinding } from './profile';
+import { badgesBinding, bikeBinding, contactBinding, documentBinding, licenceBinding, medicalBinding, placeBinding, savedPlaceBinding, vehicleBinding } from './profile';
 import { rideBinding, todoBinding, tripBinding } from './records';
 import { settingsBinding } from './settings';
 
 export const syncBindings: Binding[] = [
   rideBinding, tripBinding, todoBinding, fuelBinding, journalEntryBinding, journalTitleBinding, contactBinding, licenceBinding,
-  vehicleBinding, medicalBinding, bikeBinding, placeBinding, documentBinding, settingsBinding, badgesBinding,
+  vehicleBinding, medicalBinding, bikeBinding, placeBinding, documentBinding, settingsBinding, badgesBinding, savedPlaceBinding,
 ];
 
 /** Every store the bindings read. None may be compared before it has been read from the phone: unread looks like deleted. */
 export const boundStores = [
   useRides, useTrips, useTodos, useFuel, useJournal, useProfile, useMyBikeStore, usePlaces, useMarks,
-  useAppearance, useRegion, useRoutePrefs, useAlarms, useNotifications, useSyncLocal,
+  useAppearance, useRegion, useRoutePrefs, useAlarms, useNotifications, useSyncLocal, useSavedDestinations,
 ] as const;
 
 type Subscribable<S> = { subscribe(f: (s: S, prev: S) => void): () => void };
@@ -46,6 +47,7 @@ const watchers = [
   on(useAlarms, (s) => [s.settings]),
   // Only the choices: the reminder list and the inbox change all the time and do not sync.
   on(useNotifications, (s) => [s.prefs]),
+  on(useSavedDestinations, (s) => [s.places]),
 ];
 
 /** Calls `edited` when something that syncs changes. Returns the unsubscribe. */
