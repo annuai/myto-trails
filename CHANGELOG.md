@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/annuai/myto-trails/compare/v0.15.0...v0.16.0) (2026-12-09)
+
+
+### Features
+
+* **mobile:** recent and saved places in place search, with a loader ([#96](https://github.com/annuai/myto-trails/issues/96)) ([4f52e53](https://github.com/annuai/myto-trails/commit/4f52e5306fd7e8fde6d9561497e74be43c06b1ff))
+
 ## [0.15.0](https://github.com/annuai/myto-trails/compare/v0.14.0...v0.15.0) (2026-12-07)
 
 
