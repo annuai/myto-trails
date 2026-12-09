@@ -36,6 +36,7 @@ async function createPhone(deviceId: string) {
     bike: (await import('@/store/myBike')).useMyBikeStore, places: (await import('@/store/places')).usePlaces, marks: (await import('@/store/marks')).useMarks,
     appearance: (await import('@/store/appearance')).useAppearance, region: (await import('@/store/region')).useRegion, routes: (await import('@/store/routePrefs')).useRoutePrefs,
     alarms: (await import('@/store/alarms')).useAlarms, notifications: (await import('@/store/notifications')).useNotifications, local: (await import('@/store/syncLocal')).useSyncLocal,
+    saved: (await import('@/store/savedDestinations')).useSavedDestinations,
   };
   await vi.waitFor(() => expect(bound.boundStores.every((s) => s.persist.hasHydrated())).toBe(true));
   const keys = deriveSyncKeys(KEY);
@@ -100,6 +101,7 @@ function fill(p: Phone) {
   s.places.getState().setPlace('home', { lat: 12.9, lng: 77.5, label: 'Home' });
   s.places.getState().setPlace('work', { lat: 13, lng: 77.6, label: 'Work' });
   s.places.getState().addStrike('home');
+  s.saved.getState().save({ name: 'Farm', detail: 'Mysuru', lat: 12.3, lng: 76.6 });
   s.bike.getState().set({ name: 'Bullet', modelYear: 2020, photoUrl: null, ownPhoto: false, bikeModelId: null });
   s.marks.setState({ held: { first_ride: 100 }, services: 2 });
   s.region.getState().setUnit('mi');
@@ -247,6 +249,23 @@ describe('the bindings', () => {
     tick(); b.stores.region.getState().setUnit('mi'); b.scan();
     await all(cloud, b, a);
     expect(a.stores.region.getState().unit).toBe('mi');
+  });
+
+  it('saved places: saved, renamed and removed on one phone, the same on the other', async () => {
+    const { cloud, a, b } = await world();
+    const saved = (p: Phone) => p.stores.saved;
+    tick(); expect(saved(a).getState().save({ name: 'Coords', lat: 12.3, lng: 76.6 })).toBe(true);
+    tick(); saved(a).getState().save({ name: 'Nandi', detail: 'Chikkaballapur', lat: 13.37, lng: 77.68 });
+    a.scan();
+    await all(cloud, a, b);
+    expect(b.binding('saved_place').list().map((x) => x.data.name).sort()).toEqual(['Coords', 'Nandi']);
+    const id = a.binding('saved_place').list().find((x) => x.data.name === 'Coords')!.id;
+    tick(); saved(a).getState().save({ id, name: "Ravi's farm", lat: 12.3, lng: 76.6 }); a.scan();
+    await all(cloud, a, b);
+    expect(b.binding('saved_place').get(id)?.data.name).toBe("Ravi's farm");
+    tick(); saved(b).getState().remove(id); b.scan();
+    await all(cloud, b, a);
+    for (const p of [a, b]) expect(p.binding('saved_place').list().map((x) => x.data.name)).toEqual(['Nandi']);
   });
 
   it('keeps one primary contact: the latest choice, on both phones', async () => {

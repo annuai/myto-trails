@@ -4,6 +4,7 @@ import type { DocPhoto } from '@/lib/localMedia/types';
 import { useMarks } from '@/store/marks';
 import { useMyBikeStore } from '@/store/myBike';
 import { usePlaces, type PlaceKind, type SavedPlace } from '@/store/places';
+import { useSavedDestinations, type SavedDestination } from '@/store/savedDestinations';
 import { useProfile, type Contact, type Licence, type Medical, type Vehicle } from '@/store/profile';
 import { removalsOf, useSyncLocal } from '@/store/syncLocal';
 import { bindList, type Binding } from '../binding';
@@ -130,4 +131,13 @@ export const badgesBinding = single({
     setCarried('badges', rest);
     useMarks.setState({ held: isObject(held) ? (held as Record<string, number>) : {}, services: typeof services === 'number' ? services : 0 });
   },
+});
+
+/** Places the rider saved by name to go to again: a list like contacts, newest first on every phone. */
+export const savedPlaceBinding = bindList({
+  collection: 'saved_place', store: useSavedDestinations, removals: removalsOf('saved_place'),
+  rows: (s) => s.places, write: (places: SavedDestination[]) => ({ places }), idOf: (p) => p.id,
+  toItem: ({ id, updatedAt, ...data }) => ({ id, updatedAt, data: clean(data) }),
+  toRow: (id, data, updatedAt) => ({ ...data, id, updatedAt }) as unknown as SavedDestination,
+  insert: (added, kept) => [...added, ...kept],
 });

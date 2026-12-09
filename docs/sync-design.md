@@ -14,6 +14,7 @@ A rider signs in on a second phone and sees their rides, trips, to-dos and momen
 | Trips, days, stops | Documents, licence, vehicle, medical card |
 | To-dos | Backup passphrase and tokens |
 | Moment metadata (text, kind, time, place, `rideId`) | |
+| Saved places (`saved_place`, v2 only; recent places stay on the phone) | |
 
 Medical and document data stay local because the server stores emergency details unencrypted today (audit finding P5); do not widen that.
 

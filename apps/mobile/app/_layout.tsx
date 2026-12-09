@@ -28,6 +28,7 @@ import { refreshQuotes } from '@/store/quotes';
 import { ResumeHost } from '@/ResumeHost';
 import { CrashHost } from '@/CrashHost';
 import { NavigateChoiceHost } from '@/NavigateChoiceHost';
+import { SavePlaceHost } from '@/features/place/SavePlaceHost';
 import { HandoffHost } from '@/HandoffHost';
 import { ShareHost } from '@/ShareHost';
 import { OsmAskHost } from '@/features/osm/OsmAskHost';
@@ -105,6 +106,8 @@ function Root() {
         <Stack.Screen name="ride/live" options={{ gestureEnabled: false, animation: 'slide_from_bottom' }} />
       </Stack>
       <NavigateChoiceHost />
+      {/* After the navigate sheet: saving a shared place opens over it. */}
+      <SavePlaceHost />
       <ShareHost />
       <HandoffHost />
       <OsmAskHost />

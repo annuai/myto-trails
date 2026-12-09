@@ -8,6 +8,7 @@ import { buzz } from '@/lib/haptics';
 import { useAuth } from '@/store/auth';
 import { useOtherPhones } from '@/store/otherPhones';
 import { useNavigateChoice } from '@/store/navigateChoice';
+import { useRecentPlaces } from '@/store/recentPlaces';
 import { useRecorder } from '@/store/recorder';
 import { useRideDraft } from '@/store/rideDraft';
 import { useSync } from '@/store/sync';
@@ -40,6 +41,7 @@ export function HandoffHost() {
         if (live && newest) {
           fresh.forEach((i) => opened.add(i.id));
           buzz.confirm();
+          useRecentPlaces.getState().add({ name: newest.name, lat: newest.lat, lng: newest.lng, from: 'handoff' });
           applyHandoff(newest, {
             recording: useRecorder.getState().status === 'running',
             ask: useNavigateChoice.getState().ask,
